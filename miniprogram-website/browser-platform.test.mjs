@@ -242,8 +242,11 @@ test('native scroll failure/cancellation and unloading never fabricate success o
 test('both image src paths resolve relative website assets against the fixed official site', async () => {
   const e = await platform(), image = e.document.createElement('img');
   image.setAttribute('src', '/images/dufe-cat.webp'); assert.equal(image.getAttribute('src'), 'https://dufesh.cn/images/dufe-cat.webp');
+  assert.equal(image.getAttribute('webp'), true);
   image.src = 'images/dufe-road.webp'; assert.equal(image.src, 'https://dufesh.cn/images/dufe-road.webp');
+  assert.equal(image.getAttribute('webp'), true);
   image.src = 'data:image/svg+xml,%3Csvg%2F%3E'; assert.equal(image.src, 'data:image/svg+xml,%3Csvg%2F%3E');
+  assert.equal(image.getAttribute('webp'), false);
   assert.throws(() => image.setAttribute('src', '//untrusted.invalid/image.png'), TypeError);
   assert.equal(e.window.localStorage, e.localStorage);
   assert.equal(e.window.crypto, undefined);

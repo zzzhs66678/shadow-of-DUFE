@@ -228,8 +228,15 @@ async function installBrowserPlatform(window, document, wxApi) {
   }
   function patchImage(image) {
     const setAttribute = image.setAttribute;
+    const source = value => {
+      const resolved = imageSource(value);
+      // kbone forwards this flag to the real wx image component. Website
+      // WebP photographs require its decoder instead of the default false.
+      setAttribute.call(image, 'webp', typeof resolved === 'string' && /\.webp(?:[?#]|$)/i.test(resolved));
+      return resolved;
+    };
     if (typeof setAttribute === 'function') replace(image, 'setAttribute', function (name, value) {
-      return setAttribute.call(this, name, typeof name === 'string' && name.toLowerCase() === 'src' ? imageSource(value) : value);
+      return setAttribute.call(this, name, typeof name === 'string' && name.toLowerCase() === 'src' ? source(value) : value);
     });
     let prototype = image, sourceDescriptor;
     while (prototype && !sourceDescriptor) { sourceDescriptor = Object.getOwnPropertyDescriptor(prototype, 'src'); prototype = Object.getPrototypeOf(prototype); }
@@ -237,7 +244,7 @@ async function installBrowserPlatform(window, document, wxApi) {
       const own = Object.getOwnPropertyDescriptor(image, 'src');
       Object.defineProperty(image, 'src', { configurable: true,
         get() { return sourceDescriptor.get.call(this); },
-        set(value) { sourceDescriptor.set.call(this, imageSource(value)); },
+        set(value) { sourceDescriptor.set.call(this, source(value)); },
       });
       undo.push(() => { if (own) Object.defineProperty(image, 'src', own); else delete image.src; });
     }
