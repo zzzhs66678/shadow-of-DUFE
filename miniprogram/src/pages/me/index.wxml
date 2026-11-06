@@ -1,0 +1,49 @@
+<view class="page me-page">
+  <view class="me-header">
+    <view class="me-identity">
+      <view class="me-mark"><t-icon name="user" size="28px" aria-hidden="{{true}}" /></view>
+      <view class="me-identity-copy"><view class="me-name">{{identityTitle}}</view><view class="me-caption">{{identityCaption}}</view></view>
+      <button class="me-account" bindtap="account" hover-class="me-control-pressed">{{user ? '管理账号' : '登录'}}<t-icon name="chevron-right" size="16px" aria-hidden="{{true}}" /></button>
+    </view>
+    <view class="me-save-state">
+      <view class="me-save-heading"><view class="me-save-title">{{saveTitle}}</view><t-tag size="small" theme="{{readOnly ? 'primary' : 'default'}}" variant="light">{{readOnly ? '网站 · 只读' : '本机'}}</t-tag></view>
+      <view class="me-caption">{{saveCaption}}</view>
+    </view>
+  </view>
+  <t-cell-group class="me-group" title="学习内容" theme="card" t-class="me-cells" t-class-title="me-group-title">
+    <t-cell title="我的课表" note="{{!ready ? '尚未读取' : count ? count + ' 个教学班' : '查看一周'}}" arrow="{{true}}" hover="{{true}}" bind:click="timetable" t-class="me-cell" t-class-center="me-cell-center" t-class-note="me-cell-note">
+      <view slot="left-icon" class="me-nav-icon is-timetable"><t-icon name="calendar" size="20px" aria-hidden="{{true}}" /></view>
+    </t-cell>
+    <t-cell title="日程与作业" note="{{tasks ? tasks + ' 项待办' : events ? events + ' 项日程' : '查看安排'}}" arrow="{{true}}" hover="{{true}}" bind:click="planner" t-class="me-cell" t-class-center="me-cell-center" t-class-note="me-cell-note">
+      <view slot="left-icon" class="me-nav-icon is-planner"><t-icon name="task" size="20px" aria-hidden="{{true}}" /></view>
+    </t-cell>
+    <t-cell wx:if="{{!readOnly}}" title="按班级导入" arrow="{{true}}" hover="{{true}}" bind:click="classes" t-class="me-cell" t-class-center="me-cell-center" t-class-note="me-cell-note">
+      <view slot="left-icon" class="me-nav-icon is-class"><t-icon name="import" size="20px" aria-hidden="{{true}}" /></view>
+    </t-cell>
+  </t-cell-group>
+  <t-cell-group class="me-group" title="账号与设置" theme="card" t-class="me-cells" t-class-title="me-group-title">
+    <t-cell title="账号与网站内容" arrow="{{true}}" hover="{{true}}" bind:click="account" t-class="me-cell" t-class-center="me-cell-center" t-class-note="me-cell-note">
+      <view slot="left-icon" class="me-nav-icon is-account"><t-icon name="user" size="20px" aria-hidden="{{true}}" /></view>
+    </t-cell>
+    <t-cell wx:if="{{!readOnly}}" title="学期与课表设置" arrow="{{true}}" hover="{{true}}" bind:click="settings" t-class="me-cell" t-class-center="me-cell-center" t-class-note="me-cell-note">
+      <view slot="left-icon" class="me-nav-icon is-settings"><t-icon name="layout" size="20px" aria-hidden="{{true}}" /></view>
+    </t-cell>
+  </t-cell-group>
+  <view class="me-campus-group">
+    <view class="me-campus-title">校园服务</view>
+    <view class="me-campus-card">
+      <view class="me-campus">
+        <button bindtap="copy" data-key="library" hover-class="me-control-pressed"><view class="me-campus-icon is-library"><t-icon name="book-open" size="23px" aria-hidden="{{true}}" /></view><text>我去图书馆</text></button>
+        <button bindtap="copy" data-key="campusCard" hover-class="me-control-pressed"><view class="me-campus-icon is-campus-card"><t-icon name="qrcode" size="23px" aria-hidden="{{true}}" /></view><text>校园码</text></button>
+        <button bindtap="copy" data-key="ginkgo" hover-class="me-control-pressed"><view class="me-campus-icon is-ginkgo"><t-icon name="cloud" size="23px" aria-hidden="{{true}}" /></view><text>白果云</text></button>
+      </view>
+      <view class="me-campus-caption me-caption">复制入口链接，在浏览器打开</view>
+    </view>
+  </view>
+  <t-cell-group class="me-group me-help-group" theme="card" t-class="me-cells">
+    <t-cell title="项目与隐私说明" arrow="{{true}}" hover="{{true}}" bind:click="about" t-class="me-cell" t-class-center="me-cell-center" t-class-note="me-cell-note">
+      <view slot="left-icon" class="me-nav-icon is-help"><t-icon name="summary" size="20px" aria-hidden="{{true}}" /></view>
+    </t-cell>
+  </t-cell-group>
+  <view class="me-note">学生自建 · 非官方</view>
+</view>

@@ -1,0 +1,6 @@
+page { background: #f4f4ef; color: #1d1b18; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.site-error { padding: 80rpx 40rpx; }
+.site-error-title { font-size: 36rpx; font-weight: 600; }
+.site-error-note { margin: 24rpx 0 40rpx; font-size: 28rpx; line-height: 1.7; }
+button { min-height: 48px; color: #fff; background: #a52325; border-radius: 0; }
+.secondary { margin-top: 24rpx; background: transparent; color: #1d1b18; }

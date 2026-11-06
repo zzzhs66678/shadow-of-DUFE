@@ -79,6 +79,14 @@ jobs:
             --entrypoint node dufesh-auth-api:ci \
             --max-old-space-size=64 --max-semi-space-size=4 scripts/catalog-native-store-load-check.mjs
           test "$(docker inspect --format '{{.State.OOMKilled}}' catalog-capacity-ci)" = false
+      - name: Cache official staging infrastructure images
+        run: |
+          # Keep Compose and production settings unchanged. Cache the same
+          # official versions locally so CI does not depend on the mirror gateway.
+          docker pull postgres:17-alpine
+          docker tag postgres:17-alpine docker.m.daocloud.io/library/postgres:17-alpine
+          docker pull caddy:2.10-alpine
+          docker tag caddy:2.10-alpine docker.m.daocloud.io/library/caddy:2.10-alpine
       - name: Start and smoke-test the isolated staging stack
         run: |
           docker tag dufesh-app:ci "dufesh-app:$GITHUB_SHA"
@@ -258,7 +266,7 @@ jobs:
           PGPASSWORD="$POSTGRES_PASSWORD" createdb --host "$PGHOST" --port "$PGPORT" --username "$POSTGRES_USER" dufesh_ci_security_test
           POSTGRES_DB=dufesh_ci_security_test SECURITY_POSTGRES_TEST=true node --test tests/registration-security.test.mjs
       - name: Verify PostgreSQL roles and real auth/community flows
-        run: node --test tests/postgres-runtime-integration.test.mjs tests/postgres-product-extensions.test.mjs tests/account-recovery-security.test.mjs tests/account-name-security.test.mjs
+        run: node --test tests/postgres-runtime-integration.test.mjs tests/postgres-product-extensions.test.mjs tests/account-recovery-security.test.mjs tests/account-name-security.test.mjs tests/miniprogram-account.integration.test.mjs tests/miniprogram-wechat.integration.test.mjs tests/miniprogram-source-sync.integration.test.mjs
       - name: Verify catalog publication on isolated native PostgreSQL
         run: |
           PGPASSWORD="$POSTGRES_PASSWORD" createdb --host "$PGHOST" --port "$PGPORT" --username "$POSTGRES_USER" catalog_acl_ci_native
@@ -403,6 +411,27 @@ jobs:
           node scripts/export-ui-copy.mjs --self-test
           npm test --prefix services/auth-api
           npm run test:xiaoying
+      - name: Check website host and native login bridge client
+        run: node --test miniprogram-webview/tests/*.test.mjs
+      - name: Build and exercise original website source in the mini-program runtime
+        run: |
+          npm ci --prefix miniprogram-website --ignore-scripts --no-audit --no-fund
+          npm test --prefix miniprogram-website
+          npm run build --prefix miniprogram-website
+          node miniprogram-website/probe.cjs home --account
+      # Native sources use their explicitly recorded website release.
+      - name: Check the native mini-program against its recorded website source
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import { execFileSync } from 'node:child_process';
+          const source = JSON.parse(fs.readFileSync('miniprogram/release-source.json','utf8')).websiteCommit;
+          if (!/^[a-f0-9]{40}$/.test(source)) throw new Error('Invalid native website source');
+          try { execFileSync('git',['cat-file','-e',source],{stdio:'ignore'}); }
+          catch { execFileSync('git',['fetch','--depth=1','origin',source],{stdio:'inherit'}); }
+          NODE
+          npm --prefix miniprogram test
+          npm --prefix miniprogram run check
       - name: Validate the isolated staging topology
         run: |
           config_dir="$(mktemp -d)"

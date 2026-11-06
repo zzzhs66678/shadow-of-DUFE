@@ -550,12 +550,34 @@ export function createPersonalStore(pool) {
       }
     },
 
-    async replacePersonalState(userId, payload) {
+    async replacePersonalState(userId, payload, nativeSession = null) {
       const client = await pool.connect();
       const payloadHash = canonicalPayloadHash(payload);
 
       try {
         await client.query("BEGIN");
+        // Recovery locks account -> credentials -> session. Hold the same
+        // account/session order through this write; a preflight bearer check
+        // cannot protect a request waiting behind logout/reset/deactivation.
+        const checkNativeSession = async (lock = false) => {
+          if (!nativeSession) return;
+          if (lock) {
+            // Block status changes/deletion, but allow the FK KEY SHARE locks
+            // taken by a concurrent browser sync inserting its first rows.
+            // FOR UPDATE here can deadlock against that sync's revision lock.
+            const principal = await client.query("SELECT status FROM app_users WHERE id = $1 FOR NO KEY UPDATE", [userId]);
+            if (principal.rows[0]?.status !== "active") {
+              throw Object.assign(new Error("Native session unavailable"), { code: "MINI_AUTHENTICATION_REQUIRED" });
+            }
+          }
+          const active = await client.query(
+            `SELECT id FROM user_sessions WHERE id = $1 AND user_id = $2 AND token_hash = $3
+               AND revoked_at IS NULL AND expires_at > clock_timestamp()${lock ? " FOR UPDATE" : ""}`,
+            [nativeSession.sessionId, userId, nativeSession.sessionTokenHash]);
+          if (active.rowCount !== 1) throw Object.assign(new Error("Native session unavailable"), { code: "MINI_AUTHENTICATION_REQUIRED" });
+        };
+        await checkNativeSession(true);
+        const commit = async () => { await checkNativeSession(); await client.query("COMMIT"); };
         await client.query(
           `INSERT INTO user_sync_states (user_id)
            VALUES ($1)
@@ -588,13 +610,13 @@ export function createPersonalStore(pool) {
             throw error;
           }
           const snapshot = await readPersonalState(client, userId);
-          await client.query("COMMIT");
+          await commit();
           return { ...snapshot, deduplicated: true, conflict: false };
         }
 
         if (payload.baseRevision !== currentRevision) {
           const snapshot = await readPersonalState(client, userId);
-          await client.query("COMMIT");
+          await commit();
           return { ...snapshot, deduplicated: false, conflict: true };
         }
 
@@ -736,7 +758,7 @@ export function createPersonalStore(pool) {
         );
 
         const snapshot = await readPersonalState(client, userId);
-        await client.query("COMMIT");
+        await commit();
         return { ...snapshot, deduplicated: false, conflict: false };
       } catch (error) {
         await client.query("ROLLBACK");

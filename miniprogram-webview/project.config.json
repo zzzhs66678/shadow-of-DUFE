@@ -1,0 +1,9 @@
+{
+  "description": "网站整站承载候选；满足主体、业务域名、类目与审核条件后使用，未上传",
+  "miniprogramRoot": "src/",
+  "compileType": "miniprogram",
+  "appid": "wx1cb3e08b6adc0fcd",
+  "projectname": "冬菜之影网站版",
+  "setting": { "urlCheck": true, "es6": true, "enhance": true, "minified": true, "uploadWithSourceMap": false },
+  "packOptions": { "ignore": [], "include": [] }
+}

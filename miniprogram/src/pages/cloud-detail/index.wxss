@@ -1,0 +1,19 @@
+page { background: #fff; }
+.cloud-course-page { min-height: 100vh; padding: 24px 20px 36px; background: #fff; font-size: 14px; }
+.cloud-course-page .ui-header { display: block; margin-bottom: 16px; }
+.cloud-course-page .ui-title { font-family: var(--dufe-body); font-size: 26px; font-weight: 600; line-height: 1.45; margin: 12px 0; overflow-wrap: anywhere; }
+.cloud-course-page .ui-meta { font-size: 12px; line-height: 1.7; color: var(--dufe-muted); overflow-wrap: anywhere; }
+.cloud-course-facts { display: flex; gap: 4px 12px; flex-wrap: wrap; }
+.cloud-course-source { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0 14px; border-bottom: 1px solid var(--dufe-line); }
+.cloud-course-source button { display: flex; align-items: center; gap: 3px; flex-shrink: 0; min-height: 44px; padding: 10px 0 10px 8px; font-size: 14px; }
+.cloud-course-section { margin: 0; background: transparent; border-bottom: 1px solid var(--dufe-line); border-radius: 0; overflow: visible; }
+button.cloud-course-toggle { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 84px; margin: 0; padding: 20px 0; border-radius: 0; background: transparent; text-align: left; font-weight: 400; }
+.cloud-course-copy { flex: 1; min-width: 0; }
+.cloud-course-teacher { font-size: 18px; font-weight: 600; line-height: 1.5; margin-bottom: 5px; overflow-wrap: anywhere; }
+.cloud-course-chevron { color: #a4a8ae; flex-shrink: 0; }
+.cloud-course-class { padding: 0 0 16px; font-size: 12px; }
+.cloud-course-meeting { margin: 0 0 16px; padding: 0 0 0 12px; border-left: 2px solid var(--dufe-line); font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
+.cloud-course-meeting.focused { border-left-color: var(--dufe-red); }
+.cloud-course-time { font-weight: 600; margin-bottom: 3px; }
+.cloud-course-empty { padding: 64px 0; text-align: center; font-size: 17px; }
+.cloud-course-empty .ui-meta { margin: 10px auto 0; max-width: 240px; }

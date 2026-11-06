@@ -1,0 +1,47 @@
+{
+  "date": "2026-10-21",
+  "status": "isolated_candidate_not_deployed",
+  "websiteBaseline": "d823f36ecd8ebd4b4a0df2d816b96a26dfffc6ba",
+  "authBaseline": "d25ccfe22ec34de0532be37092b964b5674b6bfc",
+  "selectedRoute": "website_web_view_after_non_personal_account_requirements",
+  "authTests": {
+    "tests": 198,
+    "passed": 198,
+    "failed": 0,
+    "skipped": 0,
+    "execution": "serial"
+  },
+  "authTestsInclude": {
+    "browserWithSyntheticSdk": 4,
+    "bridgeHttp": 6,
+    "bridgePglite": 14
+  },
+  "miniProgramClientTests": {
+    "tests": 45,
+    "passed": 45
+  },
+  "officialWxmlCompiler": "passed",
+  "officialWxssCompiler": "passed",
+  "websiteTypecheck": "passed",
+  "changedBackendEslint": "passed",
+  "infrastructureEnvironmentReleaseContracts": {
+    "tests": 49,
+    "passed": 49
+  },
+  "originalSqlBytesPreserved": 33,
+  "newMigration": "0034_miniprogram_webview_bridge.sql",
+  "productionFlagDefault": false,
+  "limitations": [
+    "Real PostgreSQL 17 ACL and multi-connection gate are encoded but not executed locally; four native database tests skipped.",
+    "PGlite serializes fixture connections; it does not prove real PostgreSQL concurrency or lock behavior.",
+    "Chrome tests use synthetic SDK, accounts, API responses and cookies; no real user data or production write.",
+    "Official simulator and iOS/Android checks remain outstanding; local IDE service port is disabled.",
+    "Account subject change, business-domain verification and service-category review are not completed.",
+    "File export, PDF, external links, sharing and complete website paths still require device acceptance."
+  ],
+  "websiteProductionBuild": {
+    "passed": true,
+    "nodeMaxOldSpaceMiB": 768,
+    "rayonThreads": 2
+  }
+}

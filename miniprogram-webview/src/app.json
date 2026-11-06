@@ -1,0 +1,10 @@
+{
+  "pages": ["pages/site/index", "pages/bridge/index"],
+  "window": {
+    "navigationBarTitleText": "冬菜之影",
+    "navigationBarBackgroundColor": "#f4f4ef",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f4f4ef"
+  },
+  "sitemapLocation": "sitemap.json"
+}

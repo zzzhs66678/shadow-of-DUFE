@@ -1,0 +1,24 @@
+{
+  "environment": "node + real kbone DOM + simulated wx; no visual validation",
+  "view": "home",
+  "errors": [],
+  "requests": [
+    {
+      "method": "GET",
+      "pathname": "/api/catalog/current"
+    },
+    {
+      "method": "GET",
+      "pathname": "/data/course-core.json"
+    }
+  ],
+  "domNodes": 240,
+  "text": "东财之影我的课表空教室今天课程我的东财墙搜索全站⌘ K上学期下学期我10月21日星期三今天上学期 · 第 8 周校园时间01:58校园直达座我去图书馆 ↗码校园码 ↗果白果云 ↗账号课表暂未同步暂时无法读取课程，请在“我的”核对同步状态或刷新重试。今天0 项安排＋ 添加日程今天还没有安排添加日程接下来七天管理全部 →接下来七天还没有安排。课表与日程表编辑我的课表程添加个人日程交添加课程作业课间有空再看东财墙同学们的讨论 →东财之影课表 · 教室 · 资料学生自建 · 非官方课程、教室和通知如有变动，以学校官方系统为准。隐私政策用户协议账号注销白果云 ↗教务处 ↗辽ICP备2026016653号-1幕后谁在捣鼓这个网站？我的课表空教室今天课程我的",
+  "rootChildren": 1,
+  "support": {
+    "matchMedia": "undefined",
+    "IntersectionObserver": "undefined",
+    "ResizeObserver": "undefined",
+    "confirm": "undefined"
+  }
+}

@@ -1,0 +1,50 @@
+<view class="page account-page">
+  <view wx:if="{{!user}}" class="account-header"><t-tag theme="primary" variant="light" size="medium">冬菜之影</t-tag><view class="account-title">登录网站账号</view><view class="account-subtitle">查看网站里保存的课表、日程和作业。</view></view>
+  <block wx:if="{{!user}}">
+    <view class="account-login">
+      <view wx:if="{{wechatAvailable}}" class="account-library-action"><t-button block="{{true}}" theme="primary" bind:tap="wechat" disabled="{{busy}}" loading="{{busyAction === 'wechat'}}">{{busyAction === 'wechat' ? '正在验证微信…' : '微信快捷登录'}}</t-button></view>
+      <view wx:if="{{wechatAvailable}}" class="account-divider">网站账号登录</view>
+      <view wx:if="{{linkRequired}}" class="account-notice">这个微信尚未绑定网站账号。先登录原账号，再确认绑定。</view>
+      <view class="account-form">
+        <label class="account-field-label" for="account-identifier">账号或邮箱</label>
+        <input id="account-identifier" class="account-input {{error ? 'has-error' : ''}}" value="{{identifier}}" placeholder="输入网站账号或邮箱" placeholder-class="account-placeholder" maxlength="254" bindinput="field" data-field="identifier" disabled="{{busy}}" aria-label="账号或邮箱" cursor-spacing="24" />
+        <label class="account-field-label" for="account-password">密码</label>
+        <input id="account-password" class="account-input {{error ? 'has-error' : ''}}" value="{{password}}" password="true" placeholder="输入网站登录密码" placeholder-class="account-placeholder" maxlength="256" bindinput="field" data-field="password" disabled="{{busy}}" aria-label="网站登录密码" confirm-type="done" bindconfirm="login" cursor-spacing="24" />
+        <view wx:if="{{error}}" class="account-error" aria-live="polite">{{error}}</view>
+        <view class="account-library-action"><t-button block="{{true}}" theme="{{wechatAvailable ? 'default' : 'primary'}}" variant="{{wechatAvailable ? 'outline' : 'base'}}" bind:tap="login" disabled="{{busy}}" loading="{{busyAction === 'login'}}">{{busyAction === 'login' ? '正在登录…' : linkRequired ? '登录并继续绑定' : '登录'}}</t-button></view>
+      </view>
+      <button class="account-link account-register" bindtap="register" hover-class="account-control-pressed">注册或找回密码 · 复制官网地址</button>
+    </view>
+  </block>
+  <block wx:else>
+    <view class="account-identity"><view class="account-avatar"><t-icon name="user" size="28px" aria-hidden="{{true}}" /></view><view class="account-identity-copy"><view class="account-name">{{user.displayName || user.username}}</view><view class="account-caption">账号 {{user.username}}</view></view></view>
+    <view class="account-section">
+      <view class="account-section-title">网站内容</view>
+      <view class="account-state">
+        <view class="account-state-title">{{readPhase === 'loading' ? '正在读取网站内容…' : readPhase === 'stale' ? '更新未完成' : readPhase === 'error' ? '网站内容读取未完成' : emptyWebsiteState ? '网站尚未保存课表' : ready ? '网站内容已读取' : '尚未读取网站内容'}}</view>
+        <view class="account-caption">{{readPhase === 'loading' ? (ready ? '上次读取的内容仍可查看，正在更新课表、日程和作业。' : '读取完成后显示原账号的课表、日程和作业。') : readPhase === 'stale' ? '上次读取的内容仍可查看，请稍后重试。' : readPhase === 'error' ? '请检查网络后重新读取。' : emptyWebsiteState ? '先在官网保存学习安排，再回来读取。' : ready ? plans + ' 个课表方案 · 供查看' : '读取网站已保存的课表、日程和作业。'}}</view>
+        <view wx:if="{{readError || (error && errorArea === 'content')}}" class="account-error" aria-live="polite">{{readError || error}}</view>
+        <view wx:if="{{ready}}" class="account-library-action"><t-button block="{{true}}" theme="primary" bind:tap="timetable" disabled="{{busy && busyAction !== 'reload'}}">查看网站课表</t-button></view>
+        <view class="account-library-action account-read-action"><t-button block="{{true}}" theme="{{ready ? 'default' : 'primary'}}" variant="{{ready ? 'outline' : 'base'}}" bind:tap="reload" disabled="{{busy || readPhase === 'loading'}}" loading="{{readPhase === 'loading' || busyAction === 'reload'}}">{{readPhase === 'loading' || busyAction === 'reload' ? '正在读取网站内容…' : readPhase === 'error' || readPhase === 'stale' ? '重试读取网站内容' : ready ? '重新读取网站内容' : '读取网站内容'}}</t-button></view>
+      </view>
+    </view>
+    <view class="account-section">
+      <view class="account-section-title">登录方式</view>
+      <view wx:if="{{wechatLinked}}" class="account-method"><view class="account-method-copy">{{wechatAvailable ? '已绑定微信，下次可快捷登录。' : '已绑定微信。'}}</view><t-icon name="check" size="18px" class="account-method-check" aria-hidden="{{true}}" /></view>
+      <button wx:elif="{{wechatBindingAvailable && !bindingPrompt}}" class="account-row" bindtap="wechat" disabled="{{busy}}" hover-class="account-row-pressed"><text class="account-row-copy">{{busyAction === 'wechat' ? '正在验证微信…' : '绑定微信'}}</text><t-icon name="chevron-right" size="17px" class="account-arrow" aria-hidden="{{true}}" /></button>
+      <view wx:elif="{{!wechatBindingAvailable}}" class="account-method"><text>网站账号与密码</text></view>
+      <view wx:if="{{bindingPrompt}}" class="account-bind">
+        <view class="account-state-title">确认绑定 {{user.username}}</view><view class="account-caption">绑定后仍使用原账号和原有课表。</view>
+        <label class="account-field-label" for="binding-password">确认网站密码</label>
+        <input id="binding-password" class="account-input {{error ? 'has-error' : ''}}" value="{{password}}" password="true" placeholder="输入当前网站密码" placeholder-class="account-placeholder" maxlength="256" bindinput="field" data-field="password" disabled="{{busy}}" aria-label="确认网站密码" confirm-type="done" bindconfirm="confirmBinding" cursor-spacing="24" />
+        <view wx:if="{{error}}" class="account-error" aria-live="polite">{{error}}</view>
+        <view class="account-library-action"><t-button block="{{true}}" theme="primary" bind:tap="confirmBinding" disabled="{{busy}}" loading="{{busyAction === 'binding'}}">{{busyAction === 'binding' ? '正在确认…' : '确认绑定'}}</t-button></view>
+        <button class="account-link" bindtap="cancelBinding" disabled="{{busy}}" hover-class="account-control-pressed">取消绑定</button>
+      </view>
+      <view wx:if="{{error && !bindingPrompt && (errorArea === 'wechat' || errorArea === 'binding')}}" class="account-error" aria-live="polite">{{error}}</view>
+    </view>
+    <view class="account-section account-exit-section"><button class="account-row account-exit" bindtap="logout" disabled="{{busy}}" hover-class="account-row-pressed"><text class="account-row-copy">{{busyAction === 'logout' ? '正在退出…' : '退出当前账号'}}</text><t-icon name="chevron-right" size="17px" class="account-arrow" aria-hidden="{{true}}" /></button><view wx:if="{{error && errorArea === 'logout'}}" class="account-error">{{error}}</view></view>
+  </block>
+  <view class="account-section account-help-section"><view class="account-section-title">本机与帮助</view><button class="account-row" bindtap="local" hover-class="account-row-pressed"><text class="account-row-copy">查看与编辑本机课表</text><t-icon name="chevron-right" size="17px" class="account-arrow" aria-hidden="{{true}}" /></button><button class="account-row" bindtap="about" hover-class="account-row-pressed"><text class="account-row-copy">项目与隐私说明</text><t-icon name="chevron-right" size="17px" class="account-arrow" aria-hidden="{{true}}" /></button></view>
+  <view class="account-help">网站内容目前供查看，编辑请在官网完成。<text>本机内容独立保留。</text></view>
+</view>

@@ -1,0 +1,23 @@
+<view class="page courses-page">
+  <view class="courses-toolbar">
+  <t-tabs value="{{scope}}" theme="line" space-evenly="{{false}}" split="{{false}}" swipeable="{{false}}" bind:change="scopeTabChange" t-class="courses-tabs" t-class-item="courses-tab" t-class-content="courses-tab-content"><t-tab-panel label="我的课程" value="mine" /><t-tab-panel label="课程库" value="library" /></t-tabs>
+  <block wx:if="{{scope === 'mine'}}">
+    <view class="courses-source"><view class="courses-source-label"><text class="courses-source-name">{{sourceLabel}}</text><t-tag wx:if="{{readOnly}}" theme="primary" variant="light" size="small">仅查看</t-tag></view><button class="courses-source-action" bindtap="account">账号与来源<t-icon aria-hidden="{{true}}" name="chevron-right" size="14px" /></button></view>
+    <view wx:if="{{hasAcademic}}" class="courses-mode"><button class="courses-option {{!planning ? 'selected' : ''}}" data-mode="academic" bindtap="modeChange">教务课表</button><button class="courses-option {{planning ? 'selected' : ''}}" data-mode="planning" bindtap="modeChange">选课方案</button></view>
+    <picker wx:if="{{readOnly && plans.length && (!hasAcademic || planning)}}" range="{{planNames}}" value="{{planIndex}}" bindchange="planChange"><view class="courses-plan"><text>{{planNames[planIndex]}}</text><t-icon aria-hidden="{{true}}" name="chevron-down" size="16px" /></view></picker>
+    <view wx:if="{{readMessage}}" class="ui-status"><view>{{readMessage}}</view><button class="ui-text-button" bindtap="account">重新读取</button></view>
+    <view wx:if="{{missing}}" class="ui-status">{{missing}}条安排暂时无法显示，已保存的选择会保留。</view>
+  </block>
+  <view wx:else class="courses-search"><t-search value="{{query}}" placeholder="课程、课程号、教师或班级" shape="square" maxlength="80" cursor-color="#a52325" clear-trigger="always" adjust-position="{{true}}" bind:change="input" bind:submit="submit" t-class="courses-search-control" t-class-clear="courses-search-clear" aria-label="搜索课程库" /></view>
+  </view>
+  <view class="courses-context"><text wx:if="{{ready || scope === 'library'}}" class="courses-count ui-meta">{{count}}门课程</text><picker range="{{terms}}" value="{{termIndex}}" bindchange="termChange"><view class="courses-term"><text>{{terms[termIndex]}}</text><t-icon aria-hidden="{{true}}" name="chevron-down" size="14px" /></view></picker></view>
+  <view wx:if="{{rows.length}}" class="courses-list">
+    <button wx:for="{{rows}}" wx:key="id" class="courses-cell" data-id="{{item.id}}" bindtap="open" hover-class="courses-cell-pressed">
+      <view class="courses-copy"><view class="courses-title-row"><view class="courses-name">{{item.title}}</view><t-tag wx:if="{{item.credits}}" theme="default" variant="light" size="small" class="courses-credit-host" t-class="courses-credits">{{item.credits}}</t-tag></view><view class="courses-teacher">{{item.teacherLabel}}<text wx:if="{{item.college}}"> · {{item.college}}</text></view>
+        <view class="courses-facts ui-meta"><text wx:if="{{item.courseCode}}" class="courses-code">课程号 {{item.courseCode}}</text><text>{{item.sectionCount}}个教学班</text></view><view wx:if="{{scope === 'mine'}}" class="courses-schedule ui-meta"><t-icon name="time" size="14px" aria-hidden="{{true}}" /><text>{{item.scheduleLabel}}</text></view>
+      </view><t-icon aria-hidden="{{true}}" name="chevron-right" size="18px" class="courses-arrow" />
+    </button>
+  </view>
+  <view wx:if="{{!rows.length && (ready || scope === 'library')}}" class="courses-empty"><t-empty><view slot="image" class="courses-empty-icon"><t-icon name="{{scope === 'library' ? 'search' : 'book-open'}}" size="32px" aria-hidden="{{true}}" /></view><view slot="description"><view class="courses-empty-title">{{scope === 'library' ? '没有匹配的课程' : '这个学期还没有课程'}}</view><view class="ui-meta">{{scope === 'library' ? '试试课程号、较短的名称，或切换学期。' : readOnly ? '这里显示网站实际保存的课程，课程库可查看全校安排。' : '从课程库选择你实际就读的教学班，加入本机课表。'}}</view></view><view slot="action" class="courses-empty-actions"><t-button wx:if="{{scope === 'library' && query}}" theme="light" bind:tap="clearSearch">清空搜索</t-button><t-button wx:elif="{{scope === 'mine'}}" theme="primary" bind:tap="library">查看课程库</t-button><t-button wx:if="{{scope === 'mine' && readOnly}}" theme="default" variant="text" bind:tap="local">查看本机课程</t-button></view></t-empty></view>
+  <button wx:if="{{more}}" class="ui-text-button courses-more" bindtap="more">查看更多课程</button>
+</view>

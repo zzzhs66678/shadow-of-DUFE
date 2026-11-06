@@ -1,0 +1,8 @@
+<web-view wx:if="{{src && !failed}}" src="{{src}}" bindload="loaded" binderror="failedLoad" />
+<view wx:elif="{{preparing}}" class="site-error"><view class="site-error-note">正在打开网站…</view></view>
+<view wx:else class="site-error">
+  <view class="site-error-title">网站暂时打不开</view>
+  <view class="site-error-note">{{error || '检查网络连接后重试。你也可以用浏览器访问 dufesh.cn。'}}</view>
+  <button bindtap="retry">重试微信登录</button>
+  <button class="secondary" bindtap="browse">先打开网站</button>
+</view>

@@ -30,6 +30,50 @@ import { createTeacherStore } from "../services/auth-api/src/teacher-store.mjs";
 const enabled = process.env.POSTGRES_INTEGRATION === "true";
 const { Pool } = pg;
 
+test("webview bridge has one winner across real runtime PostgreSQL connections", {
+  skip: !enabled,
+  timeout: 30_000,
+}, async () => {
+  const owner = poolFor(process.env.POSTGRES_USER, process.env.POSTGRES_PASSWORD);
+  const runtime = poolFor(process.env.AUTH_DB_USER, process.env.AUTH_DB_PASSWORD);
+  const store = createAuthStore(runtime);
+  const userId = randomUUID(), sessionId = randomUUID(), suffix = randomUUID().replaceAll("-", "").slice(0, 12);
+  let anonymousId = null;
+  try {
+    await owner.query(`INSERT INTO app_users(id, username, normalized_username, display_name, status, registered_via)
+      VALUES ($1, $2, $2, '桥接并发合成账号', 'active', 'credential')`, [userId, `bridge-${suffix}`]);
+    const nativeHash = sha256(`ci-native-bridge:${suffix}`);
+    await owner.query(`INSERT INTO user_sessions(id,user_id,token_hash,expires_at)
+      VALUES ($1,$2,$3,clock_timestamp()+interval '1 hour')`, [sessionId, userId, nativeHash]);
+    const flow = { appId: "wx1cb3e08b6adc0fcd", flowHash: sha256(`ci-flow:${suffix}`),
+      approvalHash: sha256(`ci-approval:${suffix}`), browserHash: sha256(`ci-browser:${suffix}`),
+      challengeHash: sha256(`ci-challenge:${suffix}`), browserSessionHash: null,
+      expiresAt: new Date(Date.now() + 90_000) };
+    await store.createWebviewFlow(flow);
+    await store.beginWebviewFlow(flow);
+    await store.approveWebviewFlow({ ...flow, userId, sessionId, sessionTokenHash: nativeHash });
+    const device = await store.getOrCreateAnonymousDevice(sha256(`ci-device:${suffix}`));
+    anonymousId = device.id;
+    // Pool max 20 allows these transactions to overlap on real PG connections.
+    // This test is intentionally separate from PGlite's serialized connection shim.
+    const results = await Promise.allSettled(Array.from({ length: 6 }, (_, index) => store.consumeWebviewFlow({
+      ...flow, expectedOwner: userId, anonymousDeviceId: anonymousId,
+      sessionTokenHash: sha256(`ci-web:${suffix}:${index}`), sessionExpiresAt: new Date(Date.now() + 86_400_000),
+    })));
+    assert.equal(results.filter(result => result.status === "fulfilled").length, 1);
+    for (const result of results.filter(result => result.status === "rejected")) assert.equal(result.reason.code, "BRIDGE_CONSUMED");
+    const sessions = await owner.query("SELECT token_hash FROM user_sessions WHERE user_id=$1", [userId]);
+    assert.equal(sessions.rowCount, 2);
+    assert.ok(sessions.rows.some(row => row.token_hash === nativeHash));
+    const consumed = await owner.query("SELECT consumed_at FROM miniprogram_webview_flows WHERE flow_hash=$1", [flow.flowHash]);
+    assert.ok(consumed.rows[0].consumed_at);
+  } finally {
+    await owner.query("DELETE FROM app_users WHERE id=$1", [userId]);
+    if (anonymousId) await owner.query("DELETE FROM anonymous_devices WHERE id=$1", [anonymousId]);
+    await Promise.allSettled([runtime.end(), owner.end()]);
+  }
+});
+
 function poolFor(user, password) {
   return new Pool({
     host: process.env.PGHOST ?? "127.0.0.1",
@@ -255,6 +299,7 @@ test("PostgreSQL 17 migrations and role boundaries hold under runtime traffic", 
     );
 
     await denied(migrator, "SELECT * FROM app_users LIMIT 1");
+    await denied(migrator, "SELECT * FROM miniprogram_webview_flows LIMIT 1");
     const migrationRole = await migrator.query(
       `SELECT roles.rolinherit, roles.rolsuper, roles.rolcreaterole,
               roles.rolcreatedb, roles.rolreplication, roles.rolbypassrls,
@@ -450,6 +495,11 @@ test("PostgreSQL 17 migrations and role boundaries hold under runtime traffic", 
       ["community_announcements", "UPDATE", false],
       ["community_announcements", "DELETE", false],
       ["community_announcements", "TRUNCATE", false],
+      ["miniprogram_webview_flows", "SELECT", true],
+      ["miniprogram_webview_flows", "INSERT", true],
+      ["miniprogram_webview_flows", "UPDATE", true],
+      ["miniprogram_webview_flows", "DELETE", true],
+      ["miniprogram_webview_flows", "TRUNCATE", false],
     ]) {
       await assertTablePrivilege(aclRuntime, table, privilege, expected);
     }
@@ -489,6 +539,8 @@ test("PostgreSQL 17 migrations and role boundaries hold under runtime traffic", 
       ["teacher_reviews", "INSERT", false],
       ["app_users", "SELECT", false],
       ["user_sessions", "SELECT", false],
+      ["miniprogram_webview_flows", "SELECT", false],
+      ["miniprogram_webview_flows", "INSERT", false],
       ["admin_audit_events", "INSERT", false],
     ]) {
       await assertTablePrivilege(importer, table, privilege, expected);
@@ -547,6 +599,11 @@ test("PostgreSQL 17 migrations and role boundaries hold under runtime traffic", 
       ["registration_challenges", "UPDATE", false],
       ["security_mail_sends", "DELETE", false],
       ["registration_email_attempts", "TRUNCATE", false],
+      ["miniprogram_webview_flows", "SELECT", true],
+      ["miniprogram_webview_flows", "INSERT", false],
+      ["miniprogram_webview_flows", "UPDATE", false],
+      ["miniprogram_webview_flows", "DELETE", false],
+      ["miniprogram_webview_flows", "TRUNCATE", false],
       ["app_users", "UPDATE", false],
       ["app_users", "DELETE", false],
       ["app_users", "TRUNCATE", false],

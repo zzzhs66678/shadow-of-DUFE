@@ -1,0 +1,18 @@
+<view class="bridge">
+  <view class="bridge-title">微信登录</view>
+  <view class="bridge-note" wx:if="{{!requiresLogin && !bindingPrompt}}">正在验证微信，完成后会返回网站确认登录。</view>
+  <view class="bridge-error" wx:if="{{error}}">{{error}}</view>
+  <view wx:if="{{requiresLogin}}">
+    <view class="bridge-note">首次使用，请登录已有网站账号并绑定微信。原课表和日程会继续保留。</view>
+    <input aria-label="网站账号" placeholder="网站用户名或邮箱" data-field="identifier" value="{{identifier}}" bindinput="field" disabled="{{busy}}" />
+    <input aria-label="网站密码" placeholder="网站密码" data-field="password" value="{{password}}" password="{{true}}" bindinput="field" disabled="{{busy}}" bindconfirm="login" />
+    <button bindtap="login" loading="{{busy}}" disabled="{{busy}}">登录网站账号</button>
+  </view>
+  <view wx:elif="{{bindingPrompt}}">
+    <view class="bridge-note">将微信绑定到 {{user.displayName || user.accountName || user.username || '当前网站账号'}}。请再次输入网站密码确认。</view>
+    <input aria-label="确认网站密码" placeholder="网站密码" data-field="password" value="{{password}}" password="{{true}}" bindinput="field" disabled="{{busy}}" bindconfirm="bind" />
+    <button bindtap="bind" loading="{{busy}}" disabled="{{busy}}">确认绑定并返回网站</button>
+  </view>
+  <button wx:else bindtap="wechat" loading="{{busy}}" disabled="{{busy}}">重新验证微信</button>
+  <button class="secondary" bindtap="back" disabled="{{busy}}">返回网站</button>
+</view>

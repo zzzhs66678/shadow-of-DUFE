@@ -1,0 +1,21 @@
+<view class="page classes-page {{selected ? 'has-selection' : ''}}">
+  <view class="classes-intro"><view>找到自己的班级</view><text class="classes-term">{{termLabel}} · 本机</text></view>
+  <view class="ui-subtitle">查看班级公共课程，确认后导入课表。</view>
+  <t-search class="classes-search" value="{{query}}" placeholder="搜索班级，如审计2401" bind:change="input" maxlength="60" shape="square" t-class-clear="classes-search-clear" aria-label="搜索具体班级" />
+  <block wx:if="{{selected}}">
+    <view class="classes-preview-head"><view><view class="classes-selected-name">{{selected}}</view><view class="ui-meta">{{sections.length}}个教学班 · 点开查看完整时段</view></view><button class="ui-text-button" bindtap="changeClass">更换班级</button></view>
+    <view class="weui-cells classes-preview">
+      <view wx:for="{{sections}}" wx:key="id" class="weui-cell classes-section"><view class="weui-cell__bd">
+        <button class="classes-preview-toggle" bindtap="toggleSection" data-id="{{item.id}}" aria-label="{{item.expanded ? '收起' : '展开'}}{{item.title}}的上课时段"><view class="classes-preview-copy"><view class="classes-course-title">{{item.title}}</view><view class="ui-meta">{{item.teacher || '教师未注明'}} · {{item.summary}}</view></view><t-icon name="{{item.expanded ? 'chevron-up' : 'chevron-down'}}" size="18" aria-hidden="{{true}}" /></button>
+        <block wx:if="{{item.expanded}}"><view wx:for="{{item.meetings}}" wx:for-item="meeting" wx:key="id" class="classes-meeting"><view>{{meeting.weekdayLabel}} {{meeting.periodLabel}} · {{meeting.weeksLabel}}</view><view class="ui-meta">{{meeting.location}}</view></view></block>
+      </view></view>
+    </view>
+    <view class="classes-note">公共课表可能不含个人选修课，请以自己的教务课表为准。</view>
+    <view class="classes-action-bar"><view class="classes-action-caption"><view>{{allImported ? '已在本机课表' : sections.length + '个教学班'}}</view><view wx:if="{{!allImported}}">包含全部时段</view></view><button wx:if="{{allImported}}" class="weui-btn weui-btn_primary" bindtap="viewLocal">查看本机课表</button><button wx:else class="weui-btn weui-btn_primary" bindtap="importClass">导入本机课表</button></view>
+  </block>
+  <view wx:if="{{importedClass}}" class="classes-imported"><view class="classes-imported-copy"><view>已导入{{importedClass}}</view><view class="ui-meta">保存在此设备的课表中</view></view><button class="ui-text-button" bindtap="viewLocal">查看本机课表</button></view>
+  <block wx:if="{{!selected}}"><view class="classes-list-head"><text>选择具体班级</text><text class="ui-meta">{{resultCount}}个</text></view>
+    <view wx:if="{{rows.length}}" class="weui-cells classes-list"><button wx:for="{{rows}}" wx:key="*this" class="weui-cell classes-row" bindtap="choose" data-name="{{item}}" aria-label="查看{{item}}的课程"><view class="weui-cell__bd">{{item}}</view><t-icon name="chevron-right" size="18" aria-hidden="{{true}}" /></button></view>
+    <view wx:if="{{!rows.length}}" class="classes-empty"><view>没有找到这个班级</view><view class="ui-meta">试试较短的名称，或在课表页切换学期。</view></view>
+    <button wx:if="{{more}}" class="quiet full classes-more" bindtap="more">查看更多班级</button></block>
+</view>

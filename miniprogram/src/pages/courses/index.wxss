@@ -1,0 +1,45 @@
+page { background: #f5f6f8; }
+.courses-page { min-height: 100vh; box-sizing: border-box; padding: 0 16px 32px; background: #f5f6f8; font-size: 14px; --td-tag-small-font: 12px/18px var(--dufe-body); --td-tag-small-padding: 1px 6px; --td-tag-square-border-radius: 5px; --td-tag-default-light-color: #f1f3f5; --td-tag-default-font-color: #626974; }
+.courses-toolbar { margin: 0 -16px; padding: 0 16px 12px; background: #fff; }
+.courses-tabs { --td-tab-item-height: 52px; --td-tab-font: 16px/24px var(--dufe-body); --td-tab-item-active-color: var(--dufe-red); --td-tab-item-color: #727680; --td-tab-track-width: 24px; --td-tab-track-thickness: 3px; --td-spacer-2: 18px; margin: 0 -10px; }
+.courses-tab { padding: 0 10px; margin-right: 20px; }
+.courses-tab-content { display: none; }
+.courses-source { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding-top: 4px; }
+.courses-source-label { display: flex; flex: 1; min-width: 0; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.courses-source-name { min-width: 0; font-size: 12px; color: var(--dufe-muted); overflow-wrap: anywhere; }
+.courses-source .ui-meta { font-size: 12px; overflow-wrap: anywhere; }
+.courses-source-action { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; min-height: 44px; padding: 10px 0 10px 8px; background: transparent; color: var(--dufe-muted); font-size: 12px; }
+.courses-mode { display: flex; gap: 8px; margin: 2px 0 12px; }
+.courses-option { min-height: 44px; padding: 10px 14px; background: #f4f5f6; font-size: 14px; border-radius: 8px; }
+.courses-option.selected { background: var(--dufe-red-soft); color: var(--dufe-red); font-weight: 600; }
+.courses-plan { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; min-height: 44px; box-sizing: border-box; background: #f4f5f6; border-radius: 8px; font-size: 14px; }
+.courses-plan text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.courses-search { margin: 10px 0 0; min-height: 44px; }
+.courses-search-control { width: 100%; --td-search-font:14px/1.5 var(--dufe-body); --td-search-bg-color: #f3f4f6; --td-search-square-radius: 10px; }
+.courses-search-clear { display:flex; align-items:center; justify-content:center; width:44px; height:44px; margin:-1px -12px -1px 0; }
+.courses-context { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 2px; }
+.courses-count { font-size: 12px; color: #6b7078; }
+.courses-term { display: flex; align-items: center; gap: 3px; min-height: 44px; padding-left: 12px; font-size: 12px; color: #555d67; }
+.courses-list { overflow: hidden; background: #fff; border: 1px solid #edf0f3; border-radius: 12px; }
+.courses-cell { position: relative; display: flex; gap: 9px; align-items: center; text-align: left; width: 100%; min-height: 124px; padding: 19px 16px; border-radius: 0; background: transparent; border-bottom: 1px solid #edf0f3; }
+.courses-cell:last-child { border-bottom: 0; }
+.courses-cell-pressed { background: #faf6f5; }
+.courses-copy { flex: 1; min-width: 0; }
+.courses-title-row { display: flex; align-items: flex-start; gap: 10px; }
+.courses-name { flex: 1; min-width: 0; font-size: 17px; line-height: 1.5; font-weight: 600; overflow-wrap: anywhere; }
+.courses-credit-host { flex-shrink: 0; margin-top: 2px; }
+.courses-credits { white-space: nowrap; }
+.courses-teacher { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font-size: 14px; line-height: 1.6; color: #626974; margin-top: 7px; overflow-wrap: anywhere; }
+.courses-facts { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 10px; font-size: 12px; line-height: 1.6; margin-top: 9px; }
+.courses-code { color: #5c636d; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.courses-schedule { display: flex; align-items: flex-start; gap: 5px; font-size: 12px; margin-top: 9px; line-height: 1.6; color: #7b514b; }
+.courses-schedule t-icon { margin-top: 2px; flex-shrink: 0; }
+.courses-schedule text { min-width: 0; overflow-wrap: anywhere; }
+.courses-arrow { flex-shrink: 0; color: #aeb3b9; align-self: flex-end; padding-bottom: 2px; }
+.courses-empty { text-align: center; padding: 36px 20px 32px; background: #fff; border-radius: 12px; --td-empty-description-margin-top: 18px; --td-empty-action-margin-top: 22px; --td-button-medium-height: 44px; --td-button-medium-font: 500 14px/22px var(--dufe-body); --td-button-border-radius: 8px; }
+.courses-empty-icon { color: #aeb3b9; line-height: 1; }
+.courses-empty-title { color: var(--dufe-ink); font-size: 18px; font-weight: 600; line-height: 1.5; margin-bottom: 10px; }
+.courses-empty .ui-meta { max-width: 280px; margin: 0 auto; font-size: 14px; line-height: 1.7; }
+.courses-empty-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; }
+.courses-more { min-height: 44px; font-size: 14px; padding: 12px; margin: 12px auto 0; }
+.courses-page .ui-status { font-size: 12px; border-left: 0; padding: 12px 14px; background: #f4f5f6; border-radius: 8px; margin: 12px 0; }

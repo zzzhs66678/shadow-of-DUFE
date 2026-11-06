@@ -1,0 +1,6 @@
+/dist/
+/dist-layout-check/
+/node_modules/
+/.npm-build/
+project.private.config.json
+*.log

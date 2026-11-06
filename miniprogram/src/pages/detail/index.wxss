@@ -1,0 +1,39 @@
+page { background: #fff; }
+.detail-page { min-height: 100vh; box-sizing: border-box; padding: 20px 20px 36px; background: #fff; font-size: 14px; }
+.detail-header { padding: 0 0 24px; }
+.detail-eyebrow { color: var(--dufe-muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.detail-title { font-size: 26px; font-weight: 600; line-height: 1.4; margin: 10px 0 12px; overflow-wrap: anywhere; }
+.detail-course-meta { display: flex; flex-wrap: wrap; gap: 5px 14px; color: var(--dufe-muted); font-size: 14px; line-height: 1.6; }
+.detail-page .ui-meta, .detail-page .ui-status { font-size: 12px; }
+.detail-page .ui-status { margin: 12px 0; border-left: 0; border-radius: 8px; padding: 12px 14px; background: #f4f5f6; }
+.detail-section-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 20px 0 14px; border-top: 1px solid var(--dufe-line); }
+.detail-section-title { font-size: 18px; font-weight: 600; line-height: 1.5; }
+.detail-section-hint { color: var(--dufe-muted); font-size: 12px; margin-top: 4px; line-height: 1.6; }
+.detail-section-head > .ui-meta { flex-shrink: 0; }
+.detail-section { background: #fff; border-bottom: 1px solid var(--dufe-line); }
+.detail-section-toggle { display: flex; align-items: center; gap: 12px; text-align: left; width: 100%; min-height: 94px; padding: 20px 0; border-radius: 0; background: transparent; }
+.detail-section-copy { min-width: 0; flex: 1; }
+.detail-teacher { font-size: 18px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.detail-summary { font-size: 14px; line-height: 1.6; margin-top: 7px; overflow-wrap: anywhere; }
+.detail-section-code { font-size: 12px; line-height: 1.6; color: var(--dufe-muted); margin-top: 4px; }
+.detail-section-state { flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.detail-added { font-size: 12px; color: var(--dufe-pine); white-space: nowrap; }
+.detail-chevron { color: #a3a9af; }
+.detail-class { padding: 0 0 14px; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.detail-meeting { margin-bottom: 10px; padding: 14px; border-radius: 8px; background: #f6f7f8; line-height: 1.6; font-size: 14px; }
+.detail-meeting-heading { display: flex; align-items: flex-start; flex-wrap: wrap; justify-content: space-between; gap: 4px 14px; margin-bottom: 5px; }
+.detail-meeting-time { font-size: 14px; font-weight: 600; }
+.detail-meeting-location { color: var(--dufe-ink); font-size: 14px; overflow-wrap: anywhere; }
+.detail-section .ui-status { color: var(--dufe-red-deep); background: var(--dufe-red-soft); }
+.detail-add-wrap { padding: 8px 0 22px; }
+.detail-add-wrap .ui-primary { width: 100%; min-height: 46px; font-size: 14px; padding: 13px 16px; border-radius: 8px; }
+.detail-add-note { font-size: 12px; margin-top: 10px; text-align: center; line-height: 1.6; }
+.detail-success { background: #f2f7f4; border-radius: 8px; padding: 4px 12px 4px 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--dufe-pine); font-size: 14px; margin-bottom: 18px; }
+.detail-success button { display: flex; align-items: center; gap: 2px; flex-shrink: 0; min-height: 44px; font-size: 12px; padding: 10px 0; color: var(--dufe-pine); }
+.detail-all { min-height: 44px; font-size: 14px; padding: 8px 0 14px; }
+.detail-textbook { margin-top: 12px; background: #fff; }
+.detail-textbook-toggle { display: flex; justify-content: space-between; align-items: center; text-align: left; width: 100%; min-height: 60px; padding: 16px 0; border-radius: 0; background: transparent; font-size: 16px; font-weight: 600; }
+.detail-textbook-copy { padding: 0 0 14px; font-size: 14px; line-height: 1.8; overflow-wrap: anywhere; }
+.detail-textbook-copy .ui-meta { margin-top: 5px; }
+.detail-empty { padding: 48px 12px; text-align: center; font-size: 18px; }
+.detail-empty .ui-meta { margin-top: 10px; font-size: 14px; line-height: 1.7; }

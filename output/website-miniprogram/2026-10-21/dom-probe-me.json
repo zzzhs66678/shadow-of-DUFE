@@ -1,0 +1,78 @@
+{
+  "environment": "node + real kbone DOM + simulated wx; no visual validation",
+  "view": "me",
+  "errors": [
+    {
+      "name": "TypeError",
+      "message": "wx.getImageInfo is not a function",
+      "stack": [
+        "TypeError: wx.getImageInfo is not a function",
+        "    at Timeout._onTimeout (C:\\Users\\zzz\\.codex\\worktrees\\website-miniprogram\\云\\miniprogram-website\\node_modules\\miniprogram-render\\src\\node\\element\\image.js:117:16)",
+        "    at listOnTimeout (node:internal/timers:605:17)",
+        "    at process.processTimers (node:internal/timers:541:7)"
+      ]
+    },
+    {
+      "name": "TypeError",
+      "message": "wx.getImageInfo is not a function",
+      "stack": [
+        "TypeError: wx.getImageInfo is not a function",
+        "    at Timeout._onTimeout (C:\\Users\\zzz\\.codex\\worktrees\\website-miniprogram\\云\\miniprogram-website\\node_modules\\miniprogram-render\\src\\node\\element\\image.js:117:16)",
+        "    at listOnTimeout (node:internal/timers:605:17)",
+        "    at process.processTimers (node:internal/timers:541:7)"
+      ]
+    },
+    {
+      "name": "TypeError",
+      "message": "wx.getImageInfo is not a function",
+      "stack": [
+        "TypeError: wx.getImageInfo is not a function",
+        "    at Timeout._onTimeout (C:\\Users\\zzz\\.codex\\worktrees\\website-miniprogram\\云\\miniprogram-website\\node_modules\\miniprogram-render\\src\\node\\element\\image.js:117:16)",
+        "    at listOnTimeout (node:internal/timers:605:17)",
+        "    at process.processTimers (node:internal/timers:541:7)"
+      ]
+    },
+    {
+      "name": "TypeError",
+      "message": "e.matchMedia is not a function",
+      "stack": [
+        "TypeError: e.matchMedia is not a function",
+        "    at C:\\Users\\zzz\\.codex\\worktrees\\website-miniprogram\\云\\miniprogram-website\\dist\\common\\home.js:2:292942",
+        "    at wo (C:\\Users\\zzz\\.codex\\worktrees\\website-miniprogram\\云\\miniprogram-website\\dist\\common\\home.js:2:109615)",
+        "    at ic (C:\\Users\\zzz\\.codex\\worktrees\\website-miniprogram\\云\\miniprogram-website\\dist\\common\\home.js:2:125928)",
+        "    at ac (C:\\Users\\zzz\\.codex\\worktrees\\website-miniprogram\\云\\miniprogram-website\\dist\\common\\home.js:2:125812)",
+        "    at ic (C:\\Users\\zzz\\.codex\\worktrees\\website-miniprogram\\云\\miniprogram-website\\dist\\common\\home.js:2:125908)",
+        "    at ac (C:\\Users\\zzz\\.codex\\worktrees\\website-miniprogram\\云\\miniprogram-website\\dist\\common\\home.js:2:125812)"
+      ]
+    },
+    {
+      "name": "TypeError",
+      "message": "wx.getImageInfo is not a function",
+      "stack": [
+        "TypeError: wx.getImageInfo is not a function",
+        "    at Timeout._onTimeout (C:\\Users\\zzz\\.codex\\worktrees\\website-miniprogram\\云\\miniprogram-website\\node_modules\\miniprogram-render\\src\\node\\element\\image.js:117:16)",
+        "    at listOnTimeout (node:internal/timers:605:17)",
+        "    at process.processTimers (node:internal/timers:541:7)"
+      ]
+    }
+  ],
+  "requests": [
+    {
+      "method": "GET",
+      "pathname": "/api/catalog/current"
+    },
+    {
+      "method": "GET",
+      "pathname": "/data/course-core.json"
+    }
+  ],
+  "domNodes": 2,
+  "text": "",
+  "rootChildren": 0,
+  "support": {
+    "matchMedia": "undefined",
+    "IntersectionObserver": "undefined",
+    "ResizeObserver": "undefined",
+    "confirm": "undefined"
+  }
+}

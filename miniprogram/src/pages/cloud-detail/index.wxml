@@ -1,0 +1,10 @@
+<view class="page cloud-course-page"><block wx:if="{{meeting}}">
+  <view class="ui-header"><view class="ui-meta">{{sourceLabel}} · {{termLabel}}</view><view class="ui-title">{{meeting.title}}</view><view class="cloud-course-facts ui-meta"><text wx:if="{{courseCode}}">课程号 {{courseCode}}</text><text wx:if="{{credits}}">{{credits}}</text><text>{{sectionCount}}个教学班 · {{meetingCount}}个时段</text></view></view>
+  <view class="cloud-course-source"><text class="ui-meta">网站保存的实际安排 · 仅查看</text><button class="ui-text-button" bindtap="timetable">查看课表<t-icon name="chevron-right" size="16" aria-hidden="{{true}}" /></button></view>
+  <view wx:for="{{sections}}" wx:key="id" wx:for-item="section" class="ui-group cloud-course-section">
+    <button class="cloud-course-toggle" data-id="{{section.id}}" bindtap="toggleSection" aria-label="{{section.expanded ? '收起' : '展开'}}教学班时段"><view class="cloud-course-copy"><view class="cloud-course-teacher">{{section.teacherLabel}}</view><view class="ui-meta">{{section.summary}}</view><view wx:if="{{section.sectionCode}}" class="ui-meta">课序号 {{section.sectionCode}}</view></view><t-icon class="cloud-course-chevron" name="{{section.expanded ? 'chevron-up' : 'chevron-down'}}" size="18" aria-hidden="{{true}}" /></button>
+    <block wx:if="{{section.expanded}}"><view wx:if="{{section.classLabel}}" class="cloud-course-class ui-meta">主修班级 {{section.classLabel}}</view>
+      <view wx:for="{{section.meetings}}" wx:key="id" wx:for-item="slot" class="cloud-course-meeting {{slot.focused ? 'focused' : ''}}"><view class="cloud-course-time">{{slot.weekdayLabel}} · {{slot.periodLabel}}</view><view>{{slot.location}}</view><view class="ui-meta">{{slot.weeksLabel}}</view><view wx:if="{{slot.teacher && slot.teacher !== section.teacherLabel}}" class="ui-meta">{{slot.teacher}}</view></view>
+    </block>
+  </view>
+</block><view wx:else class="cloud-course-empty"><view>此课程暂时无法读取</view><view class="ui-meta">返回课表重新读取网站内容。</view></view></view>

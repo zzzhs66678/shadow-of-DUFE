@@ -1,0 +1,16 @@
+<view class="page about-page">
+  <view class="about-brand">冬菜之影</view>
+  <view class="ui-subtitle">东财之影网站的学习工具小程序。</view>
+  <view class="about-section"><view class="about-heading">学生自建项目</view><view class="about-copy">由学生自主开发，提供课程查询、个人课表、空教室、日程与作业整理。项目不是学校官方服务，不代办教务业务。</view></view>
+  <view class="ui-group-title">课程数据</view>
+  <view class="weui-cells about-data"><view class="weui-cell"><view class="weui-cell__bd">数据生成日期</view><view class="weui-cell__ft">{{generatedAt}}</view></view><view class="weui-cell about-source"><view class="weui-cell__bd"><view>来源</view><view class="about-copy">{{source}}</view></view></view></view>
+  <view class="about-note">{{disclaimer}} 课程有变动时，请优先核对学校通知。</view>
+  <view class="ui-group-title">隐私与保存</view>
+  <view class="about-section"><view class="about-heading">本机内容</view><view class="about-copy">不登录也可使用本机学习工具。教学班、学期设置、日程与作业保存在此设备，更换设备或清理微信存储可能导致丢失；可在设置页主动清除。</view></view>
+  <view class="about-section"><view class="about-heading">网站账号</view><view class="about-copy">登录时，账号或邮箱与密码通过HTTPS发送至dufesh.cn验证，密码不保存在设备。登录凭据保存在微信本地存储，最长24小时有效，可在网站账号页退出。</view><view class="about-copy">网站中已保存的私人课表、日程和作业仅供当前账号查看。本版本只读取网站内容，不向网站写入或合并本机内容。</view></view>
+  <view class="about-section"><view class="about-heading">微信登录</view><view class="about-copy">以账号页显示的开放状态为准。开放后，选择该功能会向本站发送微信临时登录凭证；首次绑定需登录已有网站账号并确认。微信登录不代表学校学生身份认证。</view></view>
+  <view class="about-section"><view class="about-heading">校园入口</view><view class="about-copy">点击后仅复制公开网址，不读取已有剪贴板内容。学校及第三方平台负责各自的登录和数据处理。</view></view>
+  <view class="about-note">小程序不收集学校密码、手机号或定位，不接入小影服务。网站隐私规则：dufesh.cn/privacy；微信平台的规则见微信隐私政策。</view>
+  <view class="ui-group-title">反馈</view>
+  <view class="about-section"><view class="about-heading">dufesh.cn</view><view class="about-copy">课程信息与实际安排不一致时，请先核对学校官方通知，再通过网站已有反馈入口联系开发者。</view></view>
+</view>

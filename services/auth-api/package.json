@@ -9,7 +9,7 @@
   "scripts": {
     "admin:bootstrap": "node bin/bootstrap-admin.mjs",
     "start": "node src/index.mjs",
-    "test": "node --test test/*.test.mjs",
+    "test": "node --test --test-concurrency=1 test/*.test.mjs",
     "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {

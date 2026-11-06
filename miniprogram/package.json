@@ -1,0 +1,15 @@
+{
+  "name": "dufesh-miniprogram",
+  "private": true,
+  "version": "0.3.6",
+  "type": "commonjs",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs && node --test tests/*.test.mjs",
+    "check": "node scripts/check.mjs"
+  },
+  "dependencies": {
+    "tdesign-miniprogram": "1.17.0",
+    "tslib": "2.8.1"
+  }
+}

@@ -1,0 +1,9 @@
+/* kbone renders these HTML phrasing tags as native views. Its default inline
+   list omits em/cite/dfn; restore the browser defaults used by the wordmark. */
+.h5-em, .h5-cite, .h5-dfn { display: inline; }
+
+/* Native views do not have HTML details' built-in closed-content visibility. */
+details:not([open]) > :not(summary) { display: none !important; }
+.native-binding-form { flex: 1 0 100%; padding: 16px 0; display: grid; gap: 12px; }
+.native-binding-form input { width: 100%; min-height: 44px; padding: 8px; border: 1px solid var(--dufe-line); }
+.native-binding-feedback { flex: 1 0 100%; }

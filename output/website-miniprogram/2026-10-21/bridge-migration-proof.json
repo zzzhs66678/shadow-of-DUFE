@@ -1,0 +1,177 @@
+{
+  "sourceRef": "d25ccfe22ec34de0532be37092b964b5674b6bfc",
+  "originalMigrationCount": 33,
+  "allOriginalBytesUnchanged": true,
+  "migrations": [
+    {
+      "file": "ops/postgres/migrations/0001_identity_foundation.sql",
+      "unchanged": true,
+      "sha256": "41e11d4473e544863f4eae22b70121a3aade843d429663551ff335100e8f3560"
+    },
+    {
+      "file": "ops/postgres/migrations/0002_anonymous_devices.sql",
+      "unchanged": true,
+      "sha256": "70b58b3da427e45e26b76fefd4f9c48b4fc436cb92addfcf9fd6a7bd8d8e00cc"
+    },
+    {
+      "file": "ops/postgres/migrations/0003_oauth_transactions.sql",
+      "unchanged": true,
+      "sha256": "8fca271b40f61d7bc147dd172ed3d9f557518021032b6ded4f0b8e08cda5b809"
+    },
+    {
+      "file": "ops/postgres/migrations/0004_personal_cloud_data.sql",
+      "unchanged": true,
+      "sha256": "a25aec2e38408762b6013423f40663d8d2ae8b4543e52da8a4f98081c23c2721"
+    },
+    {
+      "file": "ops/postgres/migrations/0005_sync_mutations.sql",
+      "unchanged": true,
+      "sha256": "49372ebb30ee33c132d7b1fede8ed73ba775afdcb806509a1468807ce0245683"
+    },
+    {
+      "file": "ops/postgres/migrations/0006_credential_auth.sql",
+      "unchanged": true,
+      "sha256": "4a4182ca79555375c5302bf257836977185a8a7d80e6d72496578c279938a8e1"
+    },
+    {
+      "file": "ops/postgres/migrations/0007_user_avatars.sql",
+      "unchanged": true,
+      "sha256": "014dfe2c3e0a1a84b4de952226ec92a431a604717dc8235a08d9498d11c46341"
+    },
+    {
+      "file": "ops/postgres/migrations/0008_admin_security.sql",
+      "unchanged": true,
+      "sha256": "103da8c8be5f4e0d1276cac797c674b7eb4bdd4dcb3df7b7f28d9d0142157bdb"
+    },
+    {
+      "file": "ops/postgres/migrations/0009_email_verification.sql",
+      "unchanged": true,
+      "sha256": "d2519dc3e183727ee374db22386fd9427ff7c5bafe9d234169ad318bbd250008"
+    },
+    {
+      "file": "ops/postgres/migrations/0010_community_foundation.sql",
+      "unchanged": true,
+      "sha256": "bf2088ff05024c71ab3ef6f15df20631f46da0a2be8291eb93c87f3e27a2af82"
+    },
+    {
+      "file": "ops/postgres/migrations/0011_community_read_paths.sql",
+      "unchanged": true,
+      "sha256": "994cf8f8eed4b9d2434b45222175299ec2076fbfc5eb997af1a5d47578826344"
+    },
+    {
+      "file": "ops/postgres/migrations/0012_community_report_evidence.sql",
+      "unchanged": true,
+      "sha256": "432432e356b44b8e4a9fc9c8ca03fa0c29ddd074078f24c5780fed6ae9a48329"
+    },
+    {
+      "file": "ops/postgres/migrations/0013_teacher_catalog_imports.sql",
+      "unchanged": true,
+      "sha256": "9b724ec9b08807e64de6faa2b0f35810dd62eba18a8e87ed857c8c75314f4ccb"
+    },
+    {
+      "file": "ops/postgres/migrations/0014_teacher_review_moderation.sql",
+      "unchanged": true,
+      "sha256": "d70fa29a600f73c3932c09939eecb1a180548dc790917567615274ea468593cd"
+    },
+    {
+      "file": "ops/postgres/migrations/0015_teacher_user_reviews.sql",
+      "unchanged": true,
+      "sha256": "a269d42604a91aad059f3f463e6906f9215cff972cf85dff2eafcb77eae6b4d1"
+    },
+    {
+      "file": "ops/postgres/migrations/0016_shared_rate_limits.sql",
+      "unchanged": true,
+      "sha256": "bae0db578fcd7f07caccb711649c9420f3068200244188011935131f95008406"
+    },
+    {
+      "file": "ops/postgres/migrations/0017_community_announcements.sql",
+      "unchanged": true,
+      "sha256": "890759c3f8ceda6eac82dfbeb7e872ac9c65181d09d620e5f43d859221f20c3b"
+    },
+    {
+      "file": "ops/postgres/migrations/0018_academic_import_state_guards.sql",
+      "unchanged": true,
+      "sha256": "e4ca324cd38e09a4c817e909a192fd4ecf779fe45e47944cc621176aaa45049e"
+    },
+    {
+      "file": "ops/postgres/migrations/0019_course_schedule_teacher_overlay.sql",
+      "unchanged": true,
+      "sha256": "b94f2f2743fb0b97ae4d6a78107e120861ae5fd6364f088523fea37bc7be046a"
+    },
+    {
+      "file": "ops/postgres/migrations/0020_teacher_review_governance.sql",
+      "unchanged": true,
+      "sha256": "620a687270dcbec656cb4ea9059f978d560c236801ce37885ef2cf93ece4ef8d"
+    },
+    {
+      "file": "ops/postgres/migrations/0021_user_academic_snapshots.sql",
+      "unchanged": true,
+      "sha256": "c84ae9f60a393f468599b95625f7070461a385a1e79194e270cf330a44a00ef2"
+    },
+    {
+      "file": "ops/postgres/migrations/0022_user_training_plan.sql",
+      "unchanged": true,
+      "sha256": "f7821ea8626bdd9d03ffe0be2eef125dd0ad320c6159d4e3f478403d6ad7fbb0"
+    },
+    {
+      "file": "ops/postgres/migrations/0023_teacher_text_reviews.sql",
+      "unchanged": true,
+      "sha256": "0c4ca22d800ee72e06a5875f87447bb5ce1e4db9172702082284852d4854eb34"
+    },
+    {
+      "file": "ops/postgres/migrations/0024_personal_event_clock.sql",
+      "unchanged": true,
+      "sha256": "f0aee1d434be316399a6e9faaefee4dd4031c668712da1f350ac45fc479df333"
+    },
+    {
+      "file": "ops/postgres/migrations/0025_material_bookmarks.sql",
+      "unchanged": true,
+      "sha256": "f694995c43113f55afb1d626ac6fa8a59ad1f4b7208393c04908155f2622f624"
+    },
+    {
+      "file": "ops/postgres/migrations/0026_data_feedback.sql",
+      "unchanged": true,
+      "sha256": "86ada794e020949f812eaef34859090a825142e0f98721c95d2c065cf663ed5f"
+    },
+    {
+      "file": "ops/postgres/migrations/0027_community_reply_timeline.sql",
+      "unchanged": true,
+      "sha256": "f656ea971da39b38c4ee2ae79ba6e534b46d8488687ce6cc84c7aeddc0366bcb"
+    },
+    {
+      "file": "ops/postgres/migrations/0028_registration_security.sql",
+      "unchanged": true,
+      "sha256": "923a7aab21a7baf2541f23c1e451eae9ad57f9cc21601dc2fb9d03957eb08d38"
+    },
+    {
+      "file": "ops/postgres/migrations/0029_account_recovery_security.sql",
+      "unchanged": true,
+      "sha256": "fb2bf6a896be7304be8f5e9a3bd5fe78d137cab535dbeee32fcb78cb687d3517"
+    },
+    {
+      "file": "ops/postgres/migrations/0030_account_name_review.sql",
+      "unchanged": true,
+      "sha256": "e72a3a997e5dac2f5ef9d17871c040a410cf3be6f1215a196ba04e9fd1551eb4"
+    },
+    {
+      "file": "ops/postgres/migrations/0031_public_whiteboard.sql",
+      "unchanged": true,
+      "sha256": "3b6b7525e61cdbe77ae433afd181af8c2ca39887e38b876eab01aef93be0b359"
+    },
+    {
+      "file": "ops/postgres/migrations/0032_catalog_publications.sql",
+      "unchanged": true,
+      "sha256": "d93c2353c32437d316e145d730a3a4582e43bb016d79ece66951119e5590a9d2"
+    },
+    {
+      "file": "ops/postgres/migrations/0033_miniprogram_wechat_binding.sql",
+      "unchanged": true,
+      "sha256": "726c7c2624d517bd61b49d82b9e6fe394a9f473a5ebb04926d6f46c062edff7b"
+    }
+  ],
+  "newMigration": {
+    "file": "ops/postgres/migrations/0034_miniprogram_webview_bridge.sql",
+    "sha256": "33b0709fd818e49d1d81ded14756ad3ca13b4af7388cf75e33101b187ee81f3b"
+  },
+  "livePostgres17Executed": false
+}

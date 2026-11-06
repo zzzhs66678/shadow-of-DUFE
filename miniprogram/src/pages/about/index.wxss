@@ -1,0 +1,15 @@
+page { background: #fff; }
+.about-page { min-height: 100vh; padding: 24px 20px 36px; background: #fff; }
+.about-brand { font-size: 26px; font-weight: 600; line-height: 1.4; }
+.about-page .ui-subtitle { margin: 8px 0 28px; font-size: 14px; }
+.about-page .ui-group-title { margin: 32px 0 8px; font-size: 16px; font-weight: 600; color: var(--dufe-ink); }
+.about-section { padding: 18px 0; border-bottom: 1px solid var(--dufe-line); }
+.about-heading { font-size: 14px; font-weight: 600; line-height: 1.6; }
+.about-copy { margin-top: 8px; color: var(--dufe-muted); font-size: 14px; line-height: 1.85; overflow-wrap: anywhere; }
+.about-data { margin: 0; border-radius: 0; background: transparent; }
+.about-data::before, .about-data::after, .about-data .weui-cell::before { display: none; }
+.about-data .weui-cell { padding: 14px 0; min-height: 52px; border-bottom: 1px solid var(--dufe-line); }
+.about-data .weui-cell__bd { min-width: 0; }
+.about-data .weui-cell__ft { margin-left: 12px; flex-shrink: 0; color: var(--dufe-muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.about-source { align-items: flex-start; }
+.about-note { margin: 12px 0 24px; color: var(--dufe-muted); font-size: 12px; line-height: 1.85; overflow-wrap: anywhere; }

@@ -1,0 +1,20 @@
+<view class="page settings-page">
+  <view class="settings-intro"><text>学期与教学周</text><t-tag theme="primary" variant="light" size="medium">本机</t-tag></view>
+  <t-cell-group title="学期" theme="card" t-class="settings-card">
+    <picker range="{{terms}}" value="{{termIndex}}" bindchange="termChange" aria-label="本机课表学期"><t-cell title="课程学期" note="{{terms[termIndex]}}" arrow="{{true}}" hover="{{true}}" /></picker>
+  </t-cell-group>
+  <view class="settings-note">上、下学期按课程来源表区分，请核对学校实际安排。</view>
+  <t-cell-group title="教学周" theme="card" t-class="settings-card">
+    <t-cell title="自动计算教学周" description="按第1周的起始日期计算"><t-switch slot="note" value="{{auto}}" bind:change="autoChange" t-class="settings-toggle" aria-label="按开学日期自动计算教学周" /></t-cell>
+    <picker mode="date" value="{{startDate}}" bindchange="dateChange" aria-label="第1教学周起始日期"><t-cell title="第1周起始日期" note="{{startDate || '请选择'}}" arrow="{{true}}" hover="{{true}}" /></picker>
+    <picker range="{{weeks}}" value="{{weekIndex}}" bindchange="weekChange" aria-label="手动教学周"><t-cell title="{{auto ? '查询默认周' : '手动教学周'}}" note="第{{weekIndex + 1}}周" arrow="{{true}}" hover="{{true}}" /></picker>
+  </t-cell-group>
+  <view class="settings-note">起始日期通常为周一。自动模式超出18周时，会提示未开学或已结束。</view>
+  <view class="settings-save"><t-button block="{{true}}" theme="primary" bind:tap="save">保存本机设置</t-button></view>
+  <t-cell-group title="本机内容" theme="card" t-class="settings-card">
+    <t-cell title="清除课表及设置" arrow="{{true}}" hover="{{true}}" bind:click="reset" />
+    <t-cell title="清除日程与作业" arrow="{{true}}" hover="{{true}}" bind:click="resetPlanner" />
+  </t-cell-group>
+  <view class="settings-note">清除前会再次确认，网站中保存的内容会保留。</view>
+  <t-cell-group theme="card" t-class="settings-card"><t-cell title="项目与隐私说明" arrow="{{true}}" hover="{{true}}" bind:click="about" /></t-cell-group>
+</view>

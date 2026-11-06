@@ -1,0 +1,21 @@
+<view class="page detail-page">
+  <block wx:if="{{course}}">
+    <view class="detail-header"><view class="detail-eyebrow">{{termLabel}} · {{course.id}}</view><view class="detail-title">{{course.title}}</view><view class="detail-course-meta"><text wx:if="{{course.college}}">{{course.college}}</text><text wx:if="{{creditLabel}}">{{creditLabel}}</text><text wx:if="{{course.category}}">{{course.category}}</text></view></view>
+    <view class="ui-status" wx:if="{{staleMeeting}}">原时段已无法读取，未自动替换为其他教学班。</view>
+    <view wx:if="{{justAdded}}" class="detail-success"><view>已保存在本机课表</view><button class="ui-text-button" bindtap="viewAdded">查看课表<t-icon aria-hidden="{{true}}" name="chevron-right" size="14px" /></button></view>
+    <view class="detail-section-head"><view><view class="detail-section-title">{{focused ? '原时段所属教学班' : '选择教学班'}}</view><view class="detail-section-hint">{{readOnly ? '可加入本机，网站课表保持原样' : '请选择你实际就读的教学班'}}</view></view><text class="ui-meta">{{sections.length}}个</text></view>
+    <button wx:if="{{focused && !staleMeeting}}" class="ui-text-button detail-all" bindtap="expand">{{showAll ? '只看原教学班' : '查看其他教学班（共' + totalSections + '个）'}}</button>
+    <view wx:for="{{sections}}" wx:key="id" wx:for-item="section" class="detail-section {{section.expanded ? 'detail-section-open' : ''}}">
+      <button class="detail-section-toggle" bindtap="toggleSection" data-id="{{section.id}}"><view class="detail-section-copy"><view class="detail-teacher">{{section.teacherLabel}}</view><view class="detail-summary ui-meta">{{section.summary}}</view><view wx:if="{{section.sectionCode}}" class="detail-section-code">课序号 {{section.sectionCode}}</view></view><view class="detail-section-state"><text wx:if="{{section.added}}" class="detail-added">已在本机</text><t-icon aria-hidden="{{true}}" name="{{section.expanded ? 'chevron-up' : 'chevron-down'}}" size="18px" class="detail-chevron" /></view></button>
+      <block wx:if="{{section.expanded}}">
+        <view wx:if="{{section.classNames}}" class="detail-class ui-meta">主修班级 {{section.classNames}}</view>
+        <view wx:for="{{section.meetings}}" wx:key="id" wx:for-item="meeting" class="detail-meeting"><view class="detail-meeting-heading"><view class="detail-meeting-time">{{meeting.weekdayLabel}} · {{meeting.periodLabel}}</view><view class="detail-meeting-location">{{meeting.location}}</view></view><view class="ui-meta">{{meeting.weeksLabel}}</view><view wx:if="{{meeting.teacher && meeting.teacher !== section.teacherLabel}}" class="ui-meta">{{meeting.teacher}}</view></view>
+        <view wx:if="{{section.conflicts}}" class="ui-status">与本机的{{section.conflicts}}有时间冲突</view>
+        <view class="detail-add-wrap"><button class="ui-primary" disabled="{{section.added}}" bindtap="add" data-id="{{section.id}}">{{section.added ? '已在本机课表' : '加入本机课表'}}</button><view class="ui-meta detail-add-note">保存这个教学班的全部时段，不代表教务选课。</view></view>
+      </block>
+    </view>
+    <view wx:if="{{!sections.length}}" class="detail-empty"><view>本学期暂无可查教学班</view><view class="ui-meta">请返回课程库重新查询，或以教务通知为准。</view></view>
+    <view class="detail-textbook"><button class="detail-textbook-toggle" bindtap="toggleTextbook"><text>教材信息</text><t-icon aria-hidden="{{true}}" name="{{textbookOpen ? 'chevron-up' : 'chevron-down'}}" size="18px" class="detail-chevron" /></button><view wx:if="{{textbookOpen}}" class="detail-textbook-copy"><view>{{course.textbook || '暂无教材信息'}}</view><view wx:if="{{course.author}}" class="ui-meta">{{course.author}}</view><view wx:if="{{course.publisher}}" class="ui-meta">{{course.publisher}}</view></view></view>
+  </block>
+  <view wx:else class="detail-empty"><view>未找到这门课程</view><view class="ui-meta">返回课程库重新查询。</view></view>
+</view>

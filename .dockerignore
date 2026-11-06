@@ -5,6 +5,8 @@
 .wrangler
 dist
 node_modules
+miniprogram-website
+miniprogram-webview
 outputs
 *.log
 *.tsbuildinfo

@@ -1,0 +1,14 @@
+{
+  "wcc": {
+    "passed": true,
+    "status": 0,
+    "diagnostic": "",
+    "outputCharacters": 198157
+  },
+  "wcsc": {
+    "passed": false,
+    "status": 1,
+    "diagnostic": "ERR: common/home.wxss(93:27): error at token `[`\r\n\r\nerror file count: 0\r\n",
+    "outputCharacters": 0
+  }
+}
