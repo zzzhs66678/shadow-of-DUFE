@@ -4,6 +4,12 @@
 
 ## 最新生效事实（优先于下方阶段记录）
 
+- 2026-11-06 源码账号候选已提交为`d58b34f`。Git HTTPS两次连接失败，故通过GitHub API创建仅用于CI的`codex/website-adapt-20261106-ci`快照`7b5bf4d0e7d9028c1f2be7a56ba532c4e1a5943f`，与本地候选Git tree同为`c8ba41c4bc067ecfb3ccbdc037ec551e0d8b5218`，未改写本地历史或main。quality `42175091069`的真实PG17、Linux镜像/隔离预发布和CodeQL成功；六项真实多连接同步用例全部通过，覆盖网站/原生锁兼容、版本CAS、同mutation六请求、撤销双方竞争、提交前过期回滚。verify因旧审计例外到期失败；秘密扫描只误报旧报告中的公开Git SHA字段，不能把该次检查称为全绿。
+
+- 本地已修复上述质量门禁候选：仅将Vite8.1.5补丁升级8.1.6，其他依赖版本不变；核对官方公告确认旧braces告警已于2026-10-23撤销，移除到期例外，恢复不含白名单的high/critical拦截。真实npm审计通过，额外命令入口用例验证Windows工作树junction不会跳过执行，基础设施/环境/发布合同52项及新增命令入口通过；旧验证报告只把`authBaseline`元数据键改为`backendBaselineCommit`，原SHA和验证事实不变。修正尚待新CI；未部署主站或账号服务。
+
+- 官方工具已实际切换到源码候选“我的”页，原布局与按钮可见；校园图片触发downloadFile域名限制。用户在2026-11-06回复已完成添加`https://dufesh.cn`，正在刷新工具复核；该回复不等于照片/原生预览已经验收。后台微信密钥和原0.3.6不变。
+
 - 2026-11-06 用户提供微信后台截图，确认主体与认证主体类型仍为个人，微信认证与小程序备案均已完成；希望尽量保留原网站，减少重新设计与后台操作。当前路线改为在`miniprogram-website/`复用正式站React/CSS，通过独立构建和运行时兼容适配个人小程序，D-092取代D-091的当前路线；不得把备案/认证等同于web-view资格。隔离工作树仍为`C:/Users/zzz/.codex/worktrees/website-miniprogram/云`，当前分支`codex/website-adapt-20261106`；原站d823f36、生产登录、原生0.3.6与旧网页壳候选保留。
 
 - 2026-11-06 原站源码适配候选已通过webpack与官方wcc/wcsc。直接使用原React、三份全局CSS及组件模块，`app/`、`public/`和`server.mjs`与d823f36无差异；兼容层处理选择器/主题、SVG颜色、HTML按钮与em/details语义、微信确认/滚动/图片预览及必要浏览器全局。全局CSS先于组件CSS，16px rem，保留原照片入口；选择器权重、layer展平/@property移除及装饰动效仍有明确差异。73项测试通过、2项可选图形预览默认跳过，SVG17变体另有Sharp/Chrome检查；相关ESLint通过。受限VM只提供wx与基本计时器，五个主视图初始挂载与真实React导航事件切换均通过，不借用Node的浏览器全局。证据在`output/website-miniprogram/2026-11-06/`，SVG预览另在`output/miniprogram-website/2026-11-06/svg/`。

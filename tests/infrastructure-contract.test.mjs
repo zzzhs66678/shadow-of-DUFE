@@ -267,8 +267,8 @@ test("CI builds and smoke-tests every production Linux image", async () => {
   assert.match(appDockerfile, /node \/tmp\/prune-vinext-runtime\.mjs/);
   assert.match(appDockerfile, /rm \/tmp\/prune-vinext-runtime\.mjs/);
   assert.match(productionAudit, /GHSA-vfj7-8cjw-p6xm/);
-  assert.match(productionAudit, /expiresAt: "2026-11-04T00:00:00Z"/);
-  assert.match(productionAudit, /review it instead of widening the exception/);
+  assert.match(productionAudit, /no advisory is allowlisted/);
+  assert.match(productionAudit, /assessProductionAudit/);
   assert.match(runtimePrune, /Refusing to prune unreviewed/);
   for (const packageName of [
     "braces",
@@ -276,7 +276,6 @@ test("CI builds and smoke-tests every production Linux image", async () => {
     "vite-plugin-commonjs",
     "vite-plugin-dynamic-import",
   ]) {
-    assert.match(productionAudit, new RegExp(`"${packageName}"`));
     assert.match(runtimePrune, new RegExp(`node_modules/${packageName}`));
   }
 

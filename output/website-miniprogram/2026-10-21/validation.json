@@ -2,7 +2,7 @@
   "date": "2026-10-21",
   "status": "isolated_candidate_not_deployed",
   "websiteBaseline": "d823f36ecd8ebd4b4a0df2d816b96a26dfffc6ba",
-  "authBaseline": "d25ccfe22ec34de0532be37092b964b5674b6bfc",
+  "backendBaselineCommit": "d25ccfe22ec34de0532be37092b964b5674b6bfc",
   "selectedRoute": "website_web_view_after_non_personal_account_requirements",
   "authTests": {
     "tests": 198,

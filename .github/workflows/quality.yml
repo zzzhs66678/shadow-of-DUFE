@@ -401,7 +401,7 @@ jobs:
           node --test tests/whiteboard.test.mjs
           node --test tests/campus-gallery.test.mjs
           node --test tests/performance-budget.test.mjs
-          node --test tests/infrastructure-contract.test.mjs
+          node --test tests/infrastructure-contract.test.mjs tests/production-dependency-audit.test.mjs
           node --test tests/environment-contract.test.mjs
           node --test tests/registration-security.test.mjs
           node --test tests/release-readiness.test.mjs
