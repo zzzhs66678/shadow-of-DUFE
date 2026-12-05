@@ -6,6 +6,7 @@ services:
     pull_policy: never
     restart: unless-stopped
     user: "11000:11000"
+    working_dir: /runtime/llama-b13017
     entrypoint:
       - /runtime/jammy-libs/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
       - --library-path
