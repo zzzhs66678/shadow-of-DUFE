@@ -63,7 +63,7 @@ function alternative(values) {
   return values.length === 1 ? word(values[0]) : "(" + values.map(word).join(" | ") + ")";
 }
 
-function groundedPlan(result) {
+function groundedPlan(question, result) {
   const items = result.items ?? [];
   const facts = items.slice(0, 3).map(({ title, detail }) => title + "｜" + detail).join("\n");
   if (result.context?.intent === "rooms" && items.length) {
@@ -71,23 +71,23 @@ function groundedPlan(result) {
     const evidence = items.slice(0, 2).map(({ title, detail }) => {
       const [building, count] = title.split(" · ");
       const rooms = detail.replace(/ 等$/u, "").split("、").slice(0, 3).join("、");
-      return building + (rooms ? "可先查看 " + rooms + "，" : "有") + count;
+      return building + (rooms ? "可先看 " + rooms + " 等。" : "有" + count + "。");
     });
     return {
-      prompt: date + "\n" + facts,
-      segments: [["按公开课表推算，", "按网站记录，"], evidence, ["。出发前请核对临时占用。", "。实际使用情况以现场为准。"]],
+      prompt: date + "\n" + evidence.join("\n"),
+      segments: [["按排课推算，", "可查看以下教室："], evidence],
     };
   }
   if (result.source.href.startsWith("/?view=catalog&course=") && items.length) {
+    const onlyTeacher = /老师|教师|谁教|谁讲|谁上|谁授课/u.test(question) && !/何时|时间|哪天|几时|地点|哪儿|哪里|几点/u.test(question);
     const lines = items.slice(0, 3).map(({ title, detail }) => {
       const [teacher, term] = title.split(" · ");
       const [firstMeeting] = detail.split("\n");
-      return teacher + "，" + term + " " + firstMeeting;
+      return onlyTeacher ? teacher + "授课。" : teacher + "，" + term + " " + firstMeeting + "。";
     });
     return {
-      prompt: result.title + "\n" + facts,
-      segments: [["公开课程目录中，", "在东财之影的公开课表里，"], ["「" + result.title + "」"],
-        ["的一个教学班记录为", "可查到这样的教学班："], lines, ["。可打开详情核对课序号。", "。请按你的课序号确认。"]],
+      prompt: result.title + "\n" + (onlyTeacher ? lines.join("\n") : facts),
+      segments: [onlyTeacher ? ["公开课表显示，", "其中一个教学班由"] : ["公开课表中，", "教学班记录为："], lines],
     };
   }
   if (result.source.href === "/materials" && items.length) {
@@ -95,7 +95,7 @@ function groundedPlan(result) {
     if (!files.length) return undefined;
     return {
       prompt: result.title + "\n" + facts,
-      segments: [["公开资料中找到了", "你可以先查看"], files, ["。点开下方条目可查看详情。", "。可以从下方资料详情进入。"]],
+      segments: [["公开资料中找到了", "你可以先查看"], files, ["。"]],
     };
   }
   if (result.source.href === "/?view=schedule") {
@@ -108,8 +108,8 @@ function groundedPlan(result) {
   return undefined;
 }
 
-async function askModel(question, evidence, grammar, signal, maxTokens = 120) {
-  const deadline = AbortSignal.any([signal, AbortSignal.timeout(16_000)]);
+async function askModel(question, evidence, grammar, signal, maxTokens = 80) {
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(20_000)]);
   const response = await fetch(inferenceUrl, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -121,8 +121,7 @@ async function askModel(question, evidence, grammar, signal, maxTokens = 120) {
       max_tokens: maxTokens,
       grammar,
       messages: [
-        { role: "system", content: "你是东财之影校园助手。只依据给定资料，选与问题匹配的事实，用清楚的中文回答。" },
-        { role: "user", content: "问题：" + question + "\n资料：\n" + evidence },
+        { role: "user", content: "依据资料简短回答。问：" + question + "\n资料：" + evidence },
       ],
     }),
   });
@@ -172,10 +171,10 @@ const server = createServer({ requestTimeout: 30_000, headersTimeout: 5000, maxH
       const hint = await askModel(question, "按语义分类。course 课程；timetable 个人课表；rooms 空教室；materials 学习资料；about 网站；unknown 其他。只输出一项。", "root ::= " + alternative(intents), cancellation.signal, 8);
       if (intents.includes(hint) && hint !== "unknown") result = await answer(question, { ...options, intentHint: hint });
     }
-    const plan = groundedPlan(result);
+    const plan = groundedPlan(question, result);
     if (!plan) return reply(response, 200, { ...result, mode: "catalog" });
     const grammar = "root ::= " + plan.segments.map(alternative).join(" ");
-    const summary = await askModel(question, plan.prompt, grammar, cancellation.signal);
+    const summary = await askModel(question, plan.prompt, grammar, cancellation.signal).catch(() => "");
     if (!groundedOutput(summary, plan.segments)) return reply(response, 200, { ...result, mode: "catalog" });
     return reply(response, 200, { ...result, summary, model: modelName, mode: "model" });
   } catch {
