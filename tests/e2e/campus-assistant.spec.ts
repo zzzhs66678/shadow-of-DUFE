@@ -5,8 +5,10 @@ test("campus assistant serves verified answers through its public UI", async ({ 
   test.skip(!base, "Set ASSISTANT_TEST_URL to the deployed assistant.");
   const failures = [];
   page.on("pageerror", error => failures.push(error.message));
+  expect(await page.context().cookies()).toEqual([]);
   await page.goto(base!);
   await expect(page.getByRole("heading", { name: "校园学习助手" })).toBeVisible();
+  expect(await page.context().cookies()).toEqual([]);
 
   const question = page.getByRole("textbox", { name: "向校园学习助手提问" });
   const modelReply = process.env.ASSISTANT_REQUIRE_MODEL
