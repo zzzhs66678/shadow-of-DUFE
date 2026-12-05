@@ -39,7 +39,8 @@ services:
       - /srv/apps/dufesh-assistant/runtime:/runtime:ro
     networks: [inference]
     read_only: true
-    tmpfs: [/tmp:size=8m,noexec,nosuid,nodev]
+    tmpfs:
+      - /tmp:size=8m,noexec,nosuid,nodev
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     mem_limit: 380m
