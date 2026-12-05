@@ -65,16 +65,13 @@ function alternative(values) {
 
 function groundedPlan(question, result) {
   const items = result.items ?? [];
-  const facts = items.slice(0, 3).map(({ title, detail }) => title + "｜" + detail).join("\n");
   if (result.context?.intent === "rooms" && items.length) {
-    const [date] = result.text.split("｜");
     const evidence = items.slice(0, 2).map(({ title, detail }) => {
       const [building, count] = title.split(" · ");
       const rooms = detail.replace(/ 等$/u, "").split("、").slice(0, 3).join("、");
       return building + (rooms ? "可先看 " + rooms + " 等。" : "有" + count + "。");
     });
     return {
-      prompt: date + "\n" + evidence.join("\n"),
       segments: [["按排课推算，", "可查看以下教室："], evidence],
     };
   }
@@ -86,7 +83,6 @@ function groundedPlan(question, result) {
       return onlyTeacher ? teacher + "授课。" : teacher + "，" + term + " " + firstMeeting + "。";
     });
     return {
-      prompt: result.title + "\n" + (onlyTeacher ? lines.join("\n") : facts),
       segments: [onlyTeacher ? ["公开课表显示，", "其中一个教学班由"] : ["公开课表中，", "教学班记录为："], lines],
     };
   }
@@ -94,13 +90,11 @@ function groundedPlan(question, result) {
     const files = items.filter(({ title }) => title.length <= 70).slice(0, 3).map(({ title }) => "「" + title + "」");
     if (!files.length) return undefined;
     return {
-      prompt: result.title + "\n" + facts,
       segments: [["公开资料中找到了", "你可以先查看"], files, ["。"]],
     };
   }
   if (result.source.href === "/?view=schedule") {
     return {
-      prompt: result.text,
       segments: [["可以在「我的课表」中导入。", "先打开「我的课表」。"],
         ["选择「导入班级课程」，选好班级后核对再保存。", "选好实际班级后确认导入，也可以手动添加具体教学班。"]],
     };
@@ -108,7 +102,7 @@ function groundedPlan(question, result) {
   return undefined;
 }
 
-async function askModel(question, evidence, grammar, signal, maxTokens = 80) {
+async function askModel(question, evidence, grammar, signal) {
   const deadline = AbortSignal.any([signal, AbortSignal.timeout(20_000)]);
   const response = await fetch(inferenceUrl, {
     method: "POST",
@@ -118,10 +112,10 @@ async function askModel(question, evidence, grammar, signal, maxTokens = 80) {
       model: modelName,
       stream: false,
       temperature: 0.2,
-      max_tokens: maxTokens,
+      max_tokens: 1,
       grammar,
       messages: [
-        { role: "user", content: "依据资料简短回答。问：" + question + "\n资料：" + evidence },
+        { role: "user", content: "选择最能回答问题的选项，只回字母。问：" + question + "\n" + evidence },
       ],
     }),
   });
@@ -129,22 +123,21 @@ async function askModel(question, evidence, grammar, signal, maxTokens = 80) {
   const output = await response.json();
   const choice = output.choices?.[0];
   const text = choice?.message?.content?.trim();
-  if (choice?.finish_reason !== "stop" || !text || !(output.usage?.completion_tokens > 0)) {
+  if (!["stop", "length"].includes(choice?.finish_reason) || !text || output.usage?.completion_tokens !== 1) {
     throw new Error("Incomplete inference");
   }
   return text;
 }
 
-function groundedOutput(text, sequence) {
-  let offsets = new Set([0]);
-  for (const alternatives of sequence) {
-    offsets = new Set([...offsets].flatMap((offset) => alternatives
-      .filter((value) => text.startsWith(value, offset)).map((value) => offset + value.length)));
-  }
-  return sequence.length > 0 && offsets.has(text.length);
+async function choose(question, labels, signal) {
+  const letters = Array.from({ length: labels.length }, (_, index) => String.fromCharCode(65 + index));
+  const menu = labels.map((label, index) => letters[index] + " " + label).join("\n");
+  const selected = await askModel(question, menu, "root ::= " + alternative(letters), signal);
+  return letters.indexOf(selected);
 }
 
 const intents = ["course", "timetable", "rooms", "materials", "about", "unknown"];
+const intentLabels = ["课程或教学班", "个人课表", "空教室", "学习资料", "网站功能", "其他"];
 const tooSensitive = /(?:验证码|密码|口令|会话令牌|身份证号)\s*[:：=]\s*\S|1[3-9]\d{9}|[\w.+-]+@[\w.-]+\.[a-z]{2,}/iu;
 const server = createServer({ requestTimeout: 30_000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (request, response) => {
   if (request.url !== "/assistant/api/answer") return reply(response, 404, { error: "not_found" });
@@ -168,14 +161,17 @@ const server = createServer({ requestTimeout: 30_000, headersTimeout: 5000, maxH
     const options = { ...catalogOptions, context: roomContext(body.context) };
     let result = await answer(question, options);
     if (result.title === "可以换个问法问我") {
-      const hint = await askModel(question, "按语义分类。course 课程；timetable 个人课表；rooms 空教室；materials 学习资料；about 网站；unknown 其他。只输出一项。", "root ::= " + alternative(intents), cancellation.signal, 8);
-      if (intents.includes(hint) && hint !== "unknown") result = await answer(question, { ...options, intentHint: hint });
+      const hint = intents[await choose(question, intentLabels, cancellation.signal)];
+      if (hint && hint !== "unknown") result = await answer(question, { ...options, intentHint: hint });
     }
     const plan = groundedPlan(question, result);
     if (!plan) return reply(response, 200, { ...result, mode: "catalog" });
-    const grammar = "root ::= " + plan.segments.map(alternative).join(" ");
-    const summary = await askModel(question, plan.prompt, grammar, cancellation.signal).catch(() => "");
-    if (!groundedOutput(summary, plan.segments)) return reply(response, 200, { ...result, mode: "catalog" });
+    const optionCount = Math.max(...plan.segments.map((part) => part.length));
+    const candidates = Array.from({ length: optionCount }, (_, i) =>
+      plan.segments.map((part) => part[i % part.length]).join(""));
+    const index = await choose(question, candidates, cancellation.signal).catch(() => -1);
+    const summary = candidates[index];
+    if (!summary) return reply(response, 200, { ...result, mode: "catalog" });
     return reply(response, 200, { ...result, summary, model: modelName, mode: "model" });
   } catch {
     if (!response.destroyed) reply(response, 503, { error: "model_unavailable" });

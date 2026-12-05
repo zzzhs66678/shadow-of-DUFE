@@ -7,6 +7,8 @@ services:
     restart: unless-stopped
     user: "11000:11000"
     working_dir: /runtime/llama-b13017
+    environment:
+      MALLOC_ARENA_MAX: "2"
     entrypoint:
       - /runtime/jammy-libs/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
       - --library-path
@@ -22,19 +24,24 @@ services:
       - --port
       - "8080"
       - --ctx-size
-      - "1024"
+      - "512"
       - --threads
       - "1"
       - --threads-batch
       - "1"
       - --batch-size
-      - "96"
+      - "32"
       - --ubatch-size
-      - "96"
+      - "32"
       - --parallel
       - "1"
       - --no-webui
       - --no-warmup
+      - --no-repack
+      - --cache-ram
+      - "0"
+      - --fit
+      - "off"
     volumes:
       - /srv/apps/dufesh-assistant/models:/models:ro
       - /srv/apps/dufesh-assistant/runtime:/runtime:ro
@@ -44,9 +51,9 @@ services:
       - /tmp:size=8m,noexec,nosuid,nodev
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    mem_limit: 380m
-    memswap_limit: 410m
-    cpus: 0.75
+    mem_limit: 430m
+    memswap_limit: 440m
+    cpus: 1.0
     pids_limit: 48
     logging:
       driver: local
