@@ -92,6 +92,17 @@
 
 	redir /campus-lab /campus-lab/ 308
 
+	redir /assistant /assistant/ 308
+
+	handle_path /assistant/* {
+		root * /srv/resources/dufesh-assistant/current
+		header {
+			Cache-Control "public, max-age=0, must-revalidate"
+			Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+		}
+		file_server
+	}
+
 	handle_path /campus-lab/* {
 		header {
 			Cache-Control "no-store"

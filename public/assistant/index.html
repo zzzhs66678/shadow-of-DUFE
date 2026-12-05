@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f1e9">
+  <meta name="description" content="东财之影校园学习助手，查课程教学班、按课表找空教室、获取课表和学习资料指引。">
+  <title>校园学习助手｜东财之影</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="./assistant.css">
+  <script type="module" src="./assistant.mjs"></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="wordmark" href="/"><img src="/favicon.svg" width="25" height="25" alt="">东财之影</a>
+    <a class="back" href="/">返回今日学习台 <span aria-hidden="true">↗</span></a>
+  </header>
+  <main class="desk">
+    <aside aria-label="校园学习入口" class="campus">
+      <div class="photograph">
+        <img src="/images/dufe-library-ginkgo.webp" width="500" height="360" alt="东北财经大学图书馆前的银杏">
+        <span>东北财经大学 · 图书馆</span>
+      </div>
+      <nav aria-label="东财之影功能">
+        <a href="/?view=catalog"><span>课程目录</span><span aria-hidden="true">↗</span></a>
+        <a href="/?view=schedule"><span>我的课表</span><span aria-hidden="true">↗</span></a>
+        <a href="/?view=rooms"><span>空教室</span><span aria-hidden="true">↗</span></a>
+        <a href="/materials"><span>学习资料</span><span aria-hidden="true">↗</span></a>
+      </nav>
+    </aside>
+    <section class="conversation" aria-labelledby="assistant-heading">
+      <header class="conversation-header">
+        <div>
+          <h1 id="assistant-heading">校园学习助手</h1>
+          <p>查教学班、找空教室，理清这学期的课表。</p>
+        </div>
+        <button id="reset" type="button" class="reset" hidden>新对话</button>
+      </header>
+      <section class="prompts" aria-label="试试这样问" id="prompts">
+        <button type="button"><span>课程</span>Python 网络数据抓取是哪位老师上课？</button>
+        <button type="button"><span>教室</span>明天第3节哪里有空教室？</button>
+        <button type="button"><span>课表</span>怎么把班级课程加入我的课表？</button>
+        <button type="button"><span>资料</span>有 Python 网络数据抓取的课件吗？</button>
+      </section>
+      <section id="history" class="history" role="log" aria-label="问答记录" aria-live="polite"></section>
+      <div class="composer">
+        <form id="ask">
+          <label for="question" class="visually-hidden">向校园学习助手提问</label>
+          <textarea id="question" name="question" rows="1" maxlength="240" required placeholder="输入问题，例如：明天第3节哪里能自习？"></textarea>
+          <button id="send" type="submit">发送 <span aria-hidden="true">↑</span></button>
+        </form>
+        <p>使用东财之影公开数据。对话仅保留在当前页面。</p>
+      </div>
+      <noscript>请开启 JavaScript 以使用校园学习助手。</noscript>
+    </section>
+  </main>
+</body>
+</html>
