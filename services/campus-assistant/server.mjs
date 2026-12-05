@@ -77,13 +77,17 @@ function groundedPlan(question, result) {
   }
   if (result.source.href.startsWith("/?view=catalog&course=") && items.length) {
     const onlyTeacher = /老师|教师|谁教|谁讲|谁上|谁授课/u.test(question) && !/何时|时间|哪天|几时|地点|哪儿|哪里|几点/u.test(question);
+    if (onlyTeacher) {
+      const teachers = [...new Set(items.map(({ title }) => title.split(" · ")[0]))].slice(0, 3);
+      return { segments: [teachers.flatMap((teacher) => [teacher + "授课。", "由" + teacher + "授课。"])], evidence: teachers.join("、") };
+    }
     const lines = items.slice(0, 3).map(({ title, detail }) => {
       const [teacher, term] = title.split(" · ");
       const [firstMeeting] = detail.split("\n");
-      return onlyTeacher ? teacher + "授课。" : teacher + "，" + term + " " + firstMeeting + "。";
+      return teacher + "，" + term + " " + firstMeeting + "。";
     });
     return {
-      segments: [onlyTeacher ? ["公开课表显示，", "其中一个教学班由"] : ["公开课表中，", "教学班记录为："], lines],
+      segments: [["公开课表中，", "教学班记录为："], lines],
     };
   }
   if (result.source.href === "/materials" && items.length) {
@@ -171,9 +175,9 @@ const server = createServer({ requestTimeout: 30_000, headersTimeout: 5000, maxH
     const optionCount = Math.max(...plan.segments.map((part) => part.length));
     const candidates = Array.from({ length: optionCount }, (_, i) =>
       plan.segments.map((part) => part[i % part.length]).join(""));
-    if (result.source.href.startsWith("/?view=catalog&course=") && candidates.every((candidate) => candidate.length <= 27)) {
-      const generated = await askModel("按公开课表简短回答。问：" + question + "\n事实：" + [...new Set(plan.segments.at(-1))].join(" "),
-        "root ::= " + alternative(candidates), cancellation.signal, { maxTokens: 45, timeout: 13_000 }).catch(() => "");
+    if (plan.evidence) {
+      const generated = await askModel("按课表回答。问：" + question + "\n教师：" + plan.evidence,
+        "root ::= " + alternative(candidates), cancellation.signal, { maxTokens: 24, timeout: 15_000 }).catch(() => "");
       if (candidates.includes(generated)) return reply(response, 200, { ...result, summary: generated, model: modelName, mode: "model", inference: "generated" });
     }
     const index = await choose(question, candidates, cancellation.signal).catch(() => -1);
