@@ -69,6 +69,8 @@ export default function RootLayout({
     <html lang="zh-CN" suppressHydrationWarning>
       <body>
         {children}
+        <div id="campus-assistant-launcher" />
+        <script type="module" src="/assistant/launcher.mjs" async />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
