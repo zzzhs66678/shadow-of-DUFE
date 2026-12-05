@@ -35,7 +35,11 @@ function element(tag, className, text) {
 }
 function addMessage(result) {
   const item = element("article", "message assistant");
-  item.append(element("h2", "", result.title), element("p", "", result.text));
+  item.append(element("h2", "", result.title));
+  if (result.mode === "model" && result.summary) {
+    item.append(element("p", "summary", result.summary), element("p", "model", result.model + " · 依据东财之影公开资料"));
+  }
+  item.append(element("p", "", result.text));
   if (result.items?.length) {
     const list = element("ul", "results");
     for (const { title, detail, href } of result.items) {
@@ -66,14 +70,10 @@ async function ask(question) {
   prompts.hidden = true;
   input.value = "";
   history.append(element("p", "message user", question));
-  const status = element("p", "message assistant", "正在查看公开数据…");
+  const status = element("p", "message assistant", "正在查询公开数据并组织回答…");
   history.append(status);
   try {
-    const result = await answer(question, {
-      context,
-      getCatalog,
-      getMaterials: async () => (await getMaterialManifest()).materials,
-    });
+    const result = await getAnswer(question);
     context = result.context;
     status.remove();
     const message = addMessage(result);
@@ -92,6 +92,33 @@ async function ask(question) {
     send.disabled = false;
     reset.disabled = false;
   }
+}
+
+async function getAnswer(question) {
+  try {
+    const response = await fetch("./api/answer", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      credentials: "omit",
+      signal: AbortSignal.timeout(25_000),
+      body: JSON.stringify({ question, context }),
+    });
+    if (response.status === 422) {
+      return {
+        title: "请去掉个人信息再提问",
+        text: "你可以直接发送课程名、教学楼和节次。密码、验证码和联系方式无需提供。",
+        source: { label: "打开东财之影", href: "/" },
+      };
+    }
+    if (response.ok) return await response.json();
+  } catch {
+    // The authoritative public catalog is also available without inference.
+  }
+  return answer(question, {
+    context,
+    getCatalog,
+    getMaterials: async () => (await getMaterialManifest()).materials,
+  });
 }
 
 form.addEventListener("submit", (event) => {

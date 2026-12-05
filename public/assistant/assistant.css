@@ -101,6 +101,7 @@ h1 {
 .message.assistant { border-left: 3px solid var(--red); padding: 1px 0 1px 13px; }
 .message h2 { font-size: 1.08rem; margin: 0 0 4px; }
 .message p { margin: 0; }
+.message .model { color: var(--pine); font-size: .75rem; margin: 4px 0 8px; }
 .message .note { margin-top: 8px; color: var(--muted); font-size: .83rem; }
 .message .source { display: inline-flex; align-items: center; min-height: 37px; color: var(--red); font-size: .84rem; font-weight: 650; }
 .source:hover, .results a:hover strong { text-decoration: underline; }

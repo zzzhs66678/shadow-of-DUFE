@@ -1,0 +1,88 @@
+name: dufesh-assistant
+
+services:
+  model:
+    image: ${ASSISTANT_NODE_IMAGE:?Set the verified cached Node image}
+    pull_policy: never
+    restart: unless-stopped
+    user: "11000:11000"
+    entrypoint:
+      - /runtime/jammy-libs/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+      - --library-path
+      - /runtime/llama-b13017:/runtime/jammy-libs/lib/x86_64-linux-gnu:/runtime/jammy-libs/usr/lib/x86_64-linux-gnu
+      - /runtime/llama-b13017/llama-server
+    command:
+      - --model
+      - /models/Qwen2.5-0.5B-Instruct-IQ2_M.gguf
+      - --alias
+      - Qwen2.5-0.5B-Instruct
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --ctx-size
+      - "1024"
+      - --threads
+      - "1"
+      - --threads-batch
+      - "1"
+      - --batch-size
+      - "96"
+      - --ubatch-size
+      - "96"
+      - --parallel
+      - "1"
+      - --no-webui
+      - --no-warmup
+    volumes:
+      - /srv/apps/dufesh-assistant/models:/models:ro
+      - /srv/apps/dufesh-assistant/runtime:/runtime:ro
+    networks: [inference]
+    read_only: true
+    tmpfs: [/tmp:size=8m,noexec,nosuid,nodev]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 380m
+    memswap_limit: 410m
+    cpus: 0.75
+    pids_limit: 48
+    logging:
+      driver: local
+      options:
+        max-size: "2m"
+        max-file: "2"
+
+  gateway:
+    image: ${ASSISTANT_NODE_IMAGE:?Set the verified cached Node image}
+    pull_policy: never
+    restart: unless-stopped
+    user: "1000:1000"
+    command: ["node", "--max-old-space-size=35", "/workspace/services/campus-assistant/server.mjs"]
+    environment:
+      ASSISTANT_MODEL_URL: http://model:8080
+    volumes:
+      - ${ASSISTANT_RELEASE:?Set the immutable release directory}:/workspace:ro
+      - /srv/apps/dufesh/current/public/data:/data:ro
+    networks:
+      inference:
+      edge:
+        aliases: [dufesh-assistant-gateway]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 80m
+    memswap_limit: 80m
+    cpus: 0.25
+    pids_limit: 32
+    logging:
+      driver: local
+      options:
+        max-size: "2m"
+        max-file: "2"
+
+networks:
+  inference:
+    internal: true
+  edge:
+    external: true
+    name: dufesh_default

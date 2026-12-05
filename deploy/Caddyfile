@@ -94,6 +94,21 @@
 
 	redir /assistant /assistant/ 308
 
+	handle /assistant/api/answer {
+		request_body {
+			max_size 4KB
+		}
+		reverse_proxy dufesh-assistant-gateway:18144 {
+			header_up X-Forwarded-For {remote_host}
+			header_up -Cookie
+			header_up -Authorization
+			transport http {
+				dial_timeout 2s
+				response_header_timeout 28s
+			}
+		}
+	}
+
 	handle_path /assistant/* {
 		root * /srv/resources/dufesh-assistant/current
 		header {

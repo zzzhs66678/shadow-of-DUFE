@@ -7,7 +7,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -40,15 +39,15 @@ def reload_live():
 
 def main(package):
     contents = {name: (package / "assistant" / name).read_bytes() for name in FILES}
-    config = (package / "Caddyfile").read_bytes()
-    block = re.search(rb"\tredir /assistant /assistant/ 308\n\n\thandle_path /assistant/\* \{.*?\n\t\}\n", config, re.S)
+    config = (package / "Caddyfile").read_bytes().replace(b"\r\n", b"\n")
+    block = re.search(rb"(?m)^\tredir /assistant /assistant/ 308\n.*?^\thandle_path /assistant/\* \{.*?\n\t\}\n", config, re.S)
     if not block:
         raise ValueError("Assistant route missing from the release")
     route = block.group()
     release_id = hashlib.sha256(route + b"".join(contents.values())).hexdigest()[:16]
     mounts = json.loads(command("docker", "inspect", "--format", "{{json .Mounts}}", WEB))
     source = Path(next(m["Source"] for m in mounts if m["Destination"] == MOUNT)).resolve(strict=True)
-    if not source.is_relative_to(EXPECTED_MOUNT_ROOT) or source.name != "Caddyfile":
+    if EXPECTED_MOUNT_ROOT not in source.parents or source.name != "Caddyfile":
         raise RuntimeError("Unexpected gateway config path")
     if not any(m["Destination"] == "/srv/resources" and Path(m["Source"]) == ROOT.parent and not m["RW"] for m in mounts):
         raise RuntimeError("Gateway static volume differs from the expected read-only mount")
@@ -75,7 +74,7 @@ def main(package):
         releases.mkdir(exist_ok=True)
         release = releases / release_id
         if not release.exists():
-            staging = Path(tempfile.mkdtemp(dir=releases))
+            staging = Path(tempfile.mkdtemp(dir=str(releases)))
             staging.chmod(0o755)
             for name, body in contents.items():
                 (staging / name).write_bytes(body)
@@ -84,10 +83,10 @@ def main(package):
             raise RuntimeError("Content-addressed release does not match the supplied package")
 
         current = ROOT / "current"
-        previous = current.readlink() if current.is_symlink() else None
+        previous = os.readlink(str(current)) if current.is_symlink() else None
 
         def link(target):
-            with tempfile.TemporaryDirectory(dir=ROOT) as temp:
+            with tempfile.TemporaryDirectory(dir=str(ROOT)) as temp:
                 marker = Path(temp) / "current"
                 marker.symlink_to(target, target_is_directory=True)
                 marker.replace(current)

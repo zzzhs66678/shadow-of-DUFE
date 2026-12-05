@@ -241,9 +241,9 @@ function courseNameFromMaterial(question, courses) {
   return courseMatches(question.replace(/教材|讲义|课件|题库|试卷|资料|真题|习题|复习|获取|有没有|哪里|可以|下载|找/gu, ""), courses)[0];
 }
 
-export async function answer(question, { getCatalog, getMaterials, context, now = new Date() }) {
+export async function answer(question, { getCatalog, getMaterials, context, intentHint, now = new Date() }) {
   const input = question.normalize("NFKC").trim();
-  const classified = classify(input);
+  const classified = intentHint ? { intent: intentHint } : classify(input);
   const isRoomFollowup = context?.intent === "rooms" &&
     /^(?:那|换成|想看|改成|选)?(?:20\d{2}[-年]|\d{1,2}月|[今明昨后]天|现在|第?[0-9一二三四五六七八九十]+节|[^\s，。？！]{1,10}楼|不限楼栋|所有楼)/u.test(input);
   const isRoom = /空教室|自习|教室.{0,5}(空|没课)|排课空闲|(?:哪里|哪儿|地方).{0,4}看书/u.test(input) || isRoomFollowup;
