@@ -19,7 +19,7 @@ test("campus assistant serves verified answers through its public UI", async ({ 
     const response = await modelReply;
     expect(response.status()).toBe(200);
     const data = await response.json();
-    expect(data).toMatchObject({ mode: "model", model: "Qwen2.5-0.5B-Instruct" });
+    expect(data).toMatchObject({ mode: "model", inference: "generated", model: "Qwen2.5-0.5B-Instruct" });
     expect(data.summary).toContain("岳小婷");
     await expect(page.locator(".message .summary")).toContainText("岳小婷");
   }

@@ -102,8 +102,8 @@ function groundedPlan(question, result) {
   return undefined;
 }
 
-async function askModel(question, evidence, grammar, signal) {
-  const deadline = AbortSignal.any([signal, AbortSignal.timeout(20_000)]);
+async function askModel(prompt, grammar, signal, { maxTokens = 1, timeout = 19_000 } = {}) {
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(timeout)]);
   const response = await fetch(inferenceUrl, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -112,10 +112,10 @@ async function askModel(question, evidence, grammar, signal) {
       model: modelName,
       stream: false,
       temperature: 0.2,
-      max_tokens: 1,
+      max_tokens: maxTokens,
       grammar,
       messages: [
-        { role: "user", content: "选择最能回答问题的选项，只回字母。问：" + question + "\n" + evidence },
+        { role: "user", content: prompt },
       ],
     }),
   });
@@ -123,7 +123,8 @@ async function askModel(question, evidence, grammar, signal) {
   const output = await response.json();
   const choice = output.choices?.[0];
   const text = choice?.message?.content?.trim();
-  if (!["stop", "length"].includes(choice?.finish_reason) || !text || output.usage?.completion_tokens !== 1) {
+  if (!text || !(output.usage?.completion_tokens > 0) ||
+      (maxTokens === 1 ? !["stop", "length"].includes(choice?.finish_reason) : choice?.finish_reason !== "stop")) {
     throw new Error("Incomplete inference");
   }
   return text;
@@ -132,7 +133,8 @@ async function askModel(question, evidence, grammar, signal) {
 async function choose(question, labels, signal) {
   const letters = Array.from({ length: labels.length }, (_, index) => String.fromCharCode(65 + index));
   const menu = labels.map((label, index) => letters[index] + " " + label).join("\n");
-  const selected = await askModel(question, menu, "root ::= " + alternative(letters), signal);
+  const selected = await askModel("选择最能回答问题的选项，只回字母。问：" + question + "\n" + menu,
+    "root ::= " + alternative(letters), signal);
   return letters.indexOf(selected);
 }
 
@@ -169,10 +171,15 @@ const server = createServer({ requestTimeout: 30_000, headersTimeout: 5000, maxH
     const optionCount = Math.max(...plan.segments.map((part) => part.length));
     const candidates = Array.from({ length: optionCount }, (_, i) =>
       plan.segments.map((part) => part[i % part.length]).join(""));
+    if (result.source.href.startsWith("/?view=catalog&course=") && candidates.every((candidate) => candidate.length <= 27)) {
+      const generated = await askModel("按公开课表简短回答。问：" + question + "\n事实：" + [...new Set(plan.segments.at(-1))].join(" "),
+        "root ::= " + alternative(candidates), cancellation.signal, { maxTokens: 45, timeout: 13_000 }).catch(() => "");
+      if (candidates.includes(generated)) return reply(response, 200, { ...result, summary: generated, model: modelName, mode: "model", inference: "generated" });
+    }
     const index = await choose(question, candidates, cancellation.signal).catch(() => -1);
     const summary = candidates[index];
     if (!summary) return reply(response, 200, { ...result, mode: "catalog" });
-    return reply(response, 200, { ...result, summary, model: modelName, mode: "model" });
+    return reply(response, 200, { ...result, summary, model: modelName, mode: "model", inference: "selected" });
   } catch {
     if (!response.destroyed) reply(response, 503, { error: "model_unavailable" });
   } finally {
