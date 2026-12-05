@@ -91,47 +91,40 @@ def main(package):
                 marker.symlink_to(target, target_is_directory=True)
                 marker.replace(current)
 
-        with tempfile.TemporaryDirectory() as temp:
-            proposed = Path(temp) / "Caddyfile"
-            proposed.write_bytes(updated)
-            container_tmp = "/tmp/dufesh-assistant-" + release_id + ".caddy"
-            try:
-                command("docker", "cp", str(proposed), WEB + ":" + container_tmp)
-                web("caddy", "validate", "--config", container_tmp, "--adapter", "caddyfile")
-                if source.read_bytes() != original:
-                    raise RuntimeError("Gateway file changed while preparing the deployment")
-                backup = ROOT / ("gateway-" + hashlib.sha256(original).hexdigest()[:16] + ".bak")
-                # Gateway backups contain configuration and are kept out of the published volume.
-                backup_dir = Path("/srv/apps/dufesh/shared/backups/dufesh-assistant")
-                backup_dir.mkdir(mode=0o700, parents=False, exist_ok=True)
-                backup_path = backup_dir / backup.name
-                if not backup_path.exists():
-                    backup_path.touch(mode=0o600, exist_ok=False)
-                    backup_path.write_bytes(original)
-                link(release.relative_to(ROOT))
-                changed = updated != original
-                try:
-                    if changed:
-                        # Preserve the bind-mounted inode used by the live gateway.
-                        source.write_bytes(updated)
-                        reload_live()
-                    for path in CHECKS:
-                        probe(path)
-                    for name, body in contents.items():
-                        request = "/assistant/" if name == "index.html" else "/assistant/" + name
-                        if probe(request) != body:
-                            raise RuntimeError("Published content does not match " + name)
-                except Exception:
-                    if changed:
-                        source.write_bytes(original)
-                        reload_live()
-                    if previous is not None:
-                        link(previous)
-                    else:
-                        current.unlink()
-                    raise
-            finally:
-                web("rm", "-f", container_tmp)
+        subprocess.check_output(
+            ("docker", "exec", "-i", WEB, "caddy", "validate", "--config", "-", "--adapter", "caddyfile"),
+            input=updated, stderr=subprocess.PIPE, timeout=22,
+        )
+        if source.read_bytes() != original:
+            raise RuntimeError("Gateway file changed while preparing the deployment")
+        backup_dir = Path("/srv/apps/dufesh/shared/backups/dufesh-assistant")
+        backup_dir.mkdir(mode=0o700, parents=False, exist_ok=True)
+        backup_path = backup_dir / ("gateway-" + hashlib.sha256(original).hexdigest()[:16] + ".bak")
+        if not backup_path.exists():
+            backup_path.touch(mode=0o600, exist_ok=False)
+            backup_path.write_bytes(original)
+        link(release.relative_to(ROOT))
+        changed = updated != original
+        try:
+            if changed:
+                # Preserve the bind-mounted inode used by the live gateway.
+                source.write_bytes(updated)
+                reload_live()
+            for path in CHECKS:
+                probe(path)
+            for name, body in contents.items():
+                request = "/assistant/" if name == "index.html" else "/assistant/" + name
+                if probe(request) != body:
+                    raise RuntimeError("Published content does not match " + name)
+        except Exception:
+            if changed:
+                source.write_bytes(original)
+                reload_live()
+            if previous is not None:
+                link(previous)
+            else:
+                current.unlink()
+            raise
     print("Published", release_id, LIVE + "/assistant/")
 
 
