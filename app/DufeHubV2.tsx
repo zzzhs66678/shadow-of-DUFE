@@ -6036,6 +6036,8 @@ function RoomsPage({
         <header className={roomFilterStyles.heading}>
           <h1>空教室</h1>
           <div className={roomFilterStyles.dateActions}>
+            {catalogTeachingTerms.spring.historical && <button type="button" className={roomFilterStyles.archiveAction}
+              aria-label="查看春季历史课表" onClick={onOpenHistorical}>历史课表</button>}
             {!isCurrentQuery && <button className={roomFilterStyles.reset} type="button" onClick={() => {
               setDate(todayISO());
               setBlock(currentBlock());
@@ -6068,8 +6070,6 @@ function RoomsPage({
               </button>
           ))}
         </div>
-        {catalogTeachingTerms.spring.historical && <button type="button" className={roomFilterStyles.archiveAction}
-          onClick={onOpenHistorical}>查看春季历史课表</button>}
         {selectedWeek.state !== "active" && <p role="status">这个日期不在当前学期内，暂时无法判断空闲。</p>}
       </section>
 
