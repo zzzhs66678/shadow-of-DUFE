@@ -72,6 +72,7 @@ import { WallEntry, WallOriginRestore } from "./community/WallEntry";
 import roomFilterStyles from "./room-time-filter.module.css";
 import { groupRoomsByFloor, roomFloor } from "./room-floors";
 import RoomWeekSchedule from "./RoomWeekSchedule";
+import { scheduleOccursInWeek, schoolWeek, type Term } from "./teaching-week";
 import {
   anonymousPersonalScope,
   isPersonalCloudBootstrapPending,
@@ -84,7 +85,6 @@ import {
   type PersonalStorageScope,
 } from "./personal-storage";
 
-type Term = "fall" | "spring";
 type View = "home" | "catalog" | "schedule" | "rooms" | "me";
 type SearchKind = "all" | "course" | "material" | "teacher" | "room";
 const WorkspaceTeachers = lazy(() => import("./teachers/TeacherExplorer").then((module) => ({ default: module.TeacherExplorer })));
@@ -612,43 +612,6 @@ function splitClasses(value: string) {
     .split(/[、，,；;]/)
     .map((item) => item.trim())
     .filter(Boolean);
-}
-
-function schoolWeek(date = new Date(), term: Term = "fall") {
-  const start = new Date(
-    term === "fall"
-      ? "2026-08-31T00:00:00+08:00"
-      : "2027-03-01T00:00:00+08:00",
-  );
-  const end = new Date(start.getTime() + 18 * 604_800_000);
-  if (date < start)
-    return {
-      state: "before" as const,
-      week: 0,
-      days: Math.ceil((start.getTime() - date.getTime()) / 86_400_000),
-    };
-  if (date >= end) return { state: "after" as const, week: 18, days: 0 };
-  return {
-    state: "active" as const,
-    week: Math.floor((date.getTime() - start.getTime()) / 604_800_000) + 1,
-    days: 0,
-  };
-}
-
-function scheduleOccursInWeek(schedule: Schedule, week: number) {
-  if (week < 1 || week > 18) return false;
-  if (Array.isArray(schedule.weeks)) return schedule.weeks.includes(week);
-  const weekExpression = schedule.timeText.match(/^(.+?周(?:单周|双周)?)/)?.[1];
-  if (!weekExpression) return true;
-  if (weekExpression.includes("单周") && week % 2 === 0) return false;
-  if (weekExpression.includes("双周") && week % 2 !== 0) return false;
-  const ranges = [...weekExpression.matchAll(/(\d+)(?:-(\d+))?/g)];
-  if (!ranges.length) return true;
-  return ranges.some((match) => {
-    const start = Number(match[1]);
-    const end = Number(match[2] ?? match[1]);
-    return week >= start && week <= end;
-  });
 }
 
 function daysUntil(date: string) {
@@ -5970,12 +5933,7 @@ function RoomsPage({
           onLesson={onLesson}
           onToggleFavorite={() => toggleFavorite(selectedRoomInfo.key)}
           feedbackAction={<DataFeedback target={{ type: "room", room: selectedRoomInfo.key }} />}
-          lessons={(schedulesByRoom.get(selectedRoomInfo.key) ?? [])
-            .filter(activeThisWeek)
-            .map((item) => ({
-              ...item,
-              periodLabel: data.periods[item.block - 1]?.short ?? "",
-            }))}
+          lessons={(schedulesByRoom.get(selectedRoomInfo.key) ?? []).filter(activeThisWeek)}
         />
       </div>
     );

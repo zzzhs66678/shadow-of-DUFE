@@ -9,6 +9,7 @@ import { createCatalogStore } from "./catalog/store.mjs";
 import { createWhiteboardStore } from "./whiteboard-store.mjs";
 import { createTeacherReviewStore } from "./teacher-review-store.mjs";
 import { createTeacherStore } from "./teacher-store.mjs";
+import { createTeacherTimetableStore } from "./teacher-timetable.mjs";
 
 import { createRegistrationStore, consumeRegistrationProof } from "./registration-security.mjs";
 
@@ -172,6 +173,7 @@ export function createAuthStore(pool, { catalogUploadDir = null } = {}) {
   const communityStore = createCommunityStore(pool);
   const teacherReviewStore = createTeacherReviewStore(pool);
   const teacherStore = createTeacherStore(pool);
+  const catalogStore = createCatalogStore(pool, { uploadDir: catalogUploadDir });
 
   return {
     ...personalStore,
@@ -179,7 +181,8 @@ export function createAuthStore(pool, { catalogUploadDir = null } = {}) {
     ...createMaterialBookmarkStore(pool),
     ...createDataFeedbackStore(pool),
     ...createAccountNameStore({ pool }),
-    ...createCatalogStore(pool, { uploadDir: catalogUploadDir }),
+    ...catalogStore,
+    ...createTeacherTimetableStore(pool, catalogStore),
     ...createWhiteboardStore(pool),
     ...teacherReviewStore,
     ...teacherStore,

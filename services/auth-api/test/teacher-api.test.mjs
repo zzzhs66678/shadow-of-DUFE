@@ -183,6 +183,39 @@ test("teacher index and detail expose only public catalog facts", async () => {
   });
 });
 
+test("timetable lookup accepts a single source name, search, or stable teacher ID", async () => {
+  const inputs = [];
+  await withServer(async (baseUrl) => {
+    const endpoint = `${baseUrl}/api/teachers/timetable`;
+    const request = (params) => fetch(`${endpoint}?${new URLSearchParams(params)}`);
+    const list = await request({ q: " 排课 " });
+    assert.equal(list.status, 200);
+    assert.deepEqual((await list.json()).items, [{ key: "排课教师", name: "排课教师" }]);
+    const teacher = await request({ teacherId });
+    assert.equal(teacher.status, 200);
+    assert.equal((await teacher.json()).teacherId, teacherId);
+    assert.equal((await request({ teacherId: secondTeacherId })).status, 404);
+    const record = await request({ sourceName: "排课教师" });
+    assert.deepEqual(await record.json(), { sourceName: "排课教师", periods: [], schedules: [] });
+    for (const invalid of ["?q=ok&q=retry", "?teacherId=bad", "?q=&teacherId=bad", "?college=test", "?q="]) {
+      assert.equal((await fetch(endpoint + invalid)).status, 400);
+    }
+    assert.equal((await fetch(endpoint, { method: "POST" })).status, 405);
+    assert.deepEqual(inputs, ["排课", teacherId, secondTeacherId, "排课教师"]);
+  }, { store: {
+    ...createStore(),
+    async searchUnlinkedTimetableNames(query) {
+      inputs.push(query);
+      return [{ key: "排课教师", name: "排课教师" }];
+    },
+    async getTeacherTimetable({ teacherId: id, sourceName }) {
+      inputs.push(id ?? sourceName);
+      if (id === secondTeacherId) return null;
+      return { ...(id ? { teacherId: id } : { sourceName }), periods: [], schedules: [] };
+    },
+  } });
+});
+
 test("teacher colleges are a public read-only full index, not a paginated teacher projection", async () => {
   await withServer(async (baseUrl, store) => {
     const response = await fetch(`${baseUrl}/api/teachers/colleges`);

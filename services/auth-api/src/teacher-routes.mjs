@@ -10,12 +10,12 @@ import {
 
 const STABLE_COURSE_KEY = /^[A-Za-z0-9:_-]+$/u;
 
-function sendJson(response, statusCode, body, { privateResponse = false } = {}) {
+function sendJson(response, statusCode, body, { privateResponse = false, cacheControl } = {}) {
   response.statusCode = statusCode;
   response.setHeader("Content-Type", "application/json; charset=utf-8");
   response.setHeader(
     "Cache-Control",
-    privateResponse ? "no-store, private" : "public, max-age=60, stale-while-revalidate=300",
+    cacheControl ?? (privateResponse ? "no-store, private" : "public, max-age=60, stale-while-revalidate=300"),
   );
   if (privateResponse) response.setHeader("Pragma", "no-cache");
   response.setHeader("X-Content-Type-Options", "nosniff");
@@ -136,6 +136,33 @@ export function createTeacherRequestHandler({ store, config, rateLimiters }) {
         return true;
       }
       sendJson(response, 200, { items: await store.listPublicTeacherColleges() });
+      return true;
+    }
+
+    if (url.pathname === "/api/teachers/timetable") {
+      if (request.method !== "GET") {
+        methodNotAllowed(response, "GET");
+        return true;
+      }
+      const query = boundedText(url.searchParams.get("q"), 64);
+      const sourceName = boundedText(url.searchParams.get("sourceName"), 160);
+      const teacherId = url.searchParams.get("teacherId");
+      if (url.searchParams.size !== 1 || (!query && !sourceName && !isUuid(teacherId))) {
+        sendJson(response, 400, { error: "invalid_teacher_timetable_query" });
+        return true;
+      }
+      const cache = { cacheControl: "public, max-age=15" };
+      try {
+        if (query) {
+          sendJson(response, 200, { items: await store.searchUnlinkedTimetableNames(query) }, cache);
+        } else {
+          const timetable = await store.getTeacherTimetable({ teacherId, sourceName });
+          sendJson(response, timetable ? 200 : 404, timetable ?? { error: "teacher_timetable_not_found" }, cache);
+        }
+      } catch (error) {
+        if (!String(error?.code).startsWith("CATALOG_")) throw error;
+        sendJson(response, 503, { error: "teacher_timetable_unavailable" });
+      }
       return true;
     }
 

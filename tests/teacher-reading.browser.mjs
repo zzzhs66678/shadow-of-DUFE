@@ -138,6 +138,11 @@ async function withPage(width, scenario, run) {
       }
       if (url.pathname === '/api/auth/session') {
         await route.fulfill({ json: signedIn ? { authenticated: true, user: { id: '99999999-9999-4999-8999-999999999999' } } : { authenticated: false } });
+      } else if (url.pathname === '/api/teachers/timetable') {
+        const selected = indexItems.find((item) => item.id === url.searchParams.get('teacherId'));
+        await route.fulfill({ json: selected
+          ? { teacherId: selected.id, periods: [], schedules: [] }
+          : { items: [] } });
       } else if (url.pathname === '/api/teachers') {
         const college = url.searchParams.get('college');
         const query = url.searchParams.get('q');

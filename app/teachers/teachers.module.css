@@ -105,23 +105,80 @@
 .page button:disabled { cursor: not-allowed; }
 
 .teacherList { border-top: 1px solid var(--dufe-ink); }
-.teacherList > a {
+.teacherResult { border-bottom: 1px solid color-mix(in srgb, var(--dufe-ink) 18%, transparent); min-width: 0; }
+.teacherRow { align-items: center; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr) auto; }
+.teacherRow h3 { font: 500 22px/1.4 var(--journal-display, serif); margin: 0; min-width: 0; }
+.teacherName {
   align-items: center;
-  border-bottom: 1px solid color-mix(in srgb, var(--dufe-ink) 18%, transparent);
+  background: transparent;
+  border: 0;
   color: inherit;
-  display: grid;
-  gap: 20px;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  min-height: 80px;
-  padding: 16px 12px 16px 0;
-  text-decoration: none;
+  display: inline-flex;
+  font: inherit;
+  gap: 12px;
+  min-height: 76px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 12px 8px 12px 0;
+  text-align: left;
 }
-.teacherList > a:hover, .teacherList > a:focus-visible { background: color-mix(in srgb, var(--dufe-red) 5%, transparent); }
-.teacherList > a:focus-visible { outline: 2px solid var(--dufe-red); outline-offset: 3px; }
-.teacherList small { color: var(--dufe-muted); font-size: 12px; }
-.teacherList h3 { font: 500 22px/1.4 var(--journal-display, serif); margin: 0 0 4px; overflow-wrap: anywhere; }
-.teacherReviewCount { color: var(--dufe-muted); font-size: 13px; }
-.openLabel { color: var(--dufe-red-deep); font-size: 12px; white-space: nowrap; }
+.teacherName:hover, .teacherName[aria-expanded="true"] { color: var(--dufe-red-deep); }
+.teacherName small { color: var(--dufe-muted); display: block; font: 12px/1.5 var(--journal-body, system-ui, sans-serif); margin-top: 4px; }
+.teacherName i {
+  border-bottom: 1px solid currentColor;
+  border-right: 1px solid currentColor;
+  flex: 0 0 7px;
+  height: 7px;
+  transform: translateY(-2px) rotate(45deg);
+}
+.teacherName[aria-expanded="true"] i { transform: translateY(2px) rotate(225deg); }
+.teacherLink {
+  align-items: center;
+  color: var(--dufe-red-deep);
+  display: inline-flex;
+  gap: 6px;
+  font-size: 12px;
+  min-height: 44px;
+  padding: 0 6px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.teacherLink:hover { text-decoration: underline; }
+.sourceResults { margin-top: 24px; }
+.sourceResults > h3 { font: 600 16px/1.5 var(--journal-body, system-ui, sans-serif); margin: 0 0 8px; }
+.sourceScheduleNote { color: var(--dufe-muted); font-size: 12px; }
+
+.scheduleAction {
+  background: transparent;
+  border: 0;
+  color: var(--dufe-red-deep);
+  min-height: 44px;
+  padding: 0 8px 0 0;
+  text-align: left;
+}
+.teacherSchedule { min-width: 0; padding: 12px 0 20px; }
+.scheduleHeader { align-items: center; display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; }
+.teacherSchedule .scheduleHeader h4 { font: 600 16px/1.5 var(--journal-body, system-ui, sans-serif); margin: 0; }
+.scheduleFilters { display: flex; flex-wrap: wrap; gap: 8px 12px; min-width: 0; }
+.scheduleFilters label { align-items: center; color: var(--dufe-muted); display: flex; flex-wrap: wrap; font-size: 13px; gap: 6px; min-width: 0; }
+.scheduleFilters select { background: var(--dufe-paper-raised); border: 1px solid var(--dufe-line); color: var(--dufe-ink); font: inherit; max-width: 100%; min-height: 44px; padding: 4px; }
+
+.scheduleDates { color: var(--dufe-muted); font-size: 12px; margin: 4px 0 0; }
+.weekNavigation { align-items: stretch; display: inline-flex; max-width: 100%; }
+.weekNavigation button {
+  background: transparent;
+  border: 1px solid var(--dufe-line);
+  color: var(--dufe-red-deep);
+  font: 22px/1 system-ui, sans-serif;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0;
+}
+.weekNavigation button:first-child { border-right: 0; }
+.weekNavigation button:last-child { border-left: 0; }
+.weekNavigation button:disabled { color: var(--dufe-muted); opacity: .55; }
+.weekNavigation button:hover:not(:disabled) { background: var(--dufe-paper-raised); }
+.weekNavigation :is(button, select):focus-visible { z-index: 1; }
 
 .state, .fullState { border-left: 4px solid var(--dufe-red); margin: 52px auto; max-width: 760px; padding: 24px 30px; }
 .state b, .fullState b { display: block; font: 500 24px/1.35 var(--journal-display, serif); }
@@ -262,15 +319,9 @@
 .embedded .collegeList button > span:first-child { font: 500 16px/1.5 var(--journal-body, system-ui, sans-serif); }
 .embedded .directoryFilter { gap: 8px 12px; margin: 0 0 12px; }
 .embedded .directoryFilter :is(label, p),
-.embedded .teacherList small,
-.embedded .teacherReviewCount,
-.embedded .openLabel { font: 12px/1.5 var(--journal-data, ui-monospace, monospace); }
-.embedded .teacherList > a { border-bottom-color: var(--dufe-line); gap: 12px; min-height: 72px; padding: 12px 0; }
-.embedded .teacherList > a:hover,
-.embedded .teacherList > a:focus-visible { background: var(--dufe-paper-raised); }
-.embedded .teacherList h3 { font: 600 18px/1.5 var(--journal-body, system-ui, sans-serif); margin-bottom: 2px; }
-.embedded .teacherList small { overflow-wrap: anywhere; }
-.embedded .teacherReviewCount { white-space: nowrap; }
+.embedded .teacherLink { font: 12px/1.5 var(--journal-data, ui-monospace, monospace); }
+.embedded .teacherResult { border-bottom-color: var(--dufe-line); }
+.embedded .teacherRow h3 { font: 600 18px/1.5 var(--journal-body, system-ui, sans-serif); }
 .embedded .inlineEmpty { padding: 16px 0; }
 .embedded .state { border-left-width: 2px; margin: 20px 0; padding: 12px 16px; }
 .embedded .state b { font: 600 18px/1.5 var(--journal-body, system-ui, sans-serif); }
@@ -278,8 +329,6 @@
 
 @media (max-width: 680px) {
   .embedded .personalContext { grid-template-columns: minmax(0, 1fr); }
-  .embedded .teacherList > a { grid-template-columns: minmax(0, 1fr) auto; }
-  .embedded .openLabel { display: none; }
 }
 
 @media (max-width: 900px) {
@@ -295,13 +344,11 @@
   .directoryFilter select { flex: 1; width: 0; }
   .directoryFilter p { flex-basis: 100%; }
   .personalContext { grid-template-columns: 1fr; }
-  .teacherList > a { gap: 12px; grid-template-columns: minmax(0, 1fr) auto; }
-  .openLabel { display: none; }
   .profileHeader h1 { font-size: 28px; }
   .courseLedger > div:not(.inlineEmpty) { grid-template-columns: minmax(0, 1fr); }
   .courseLedger > div > small { grid-column: 1; grid-row: auto; text-align: left; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .teacherList > a, .loadMore { transition: none; }
+  .teacherLink, .loadMore { transition: none; }
 }

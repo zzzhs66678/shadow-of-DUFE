@@ -18,6 +18,7 @@ const componentModule = { exports: {} };
 new Function("require", "module", "exports", compiled)(
   (name) => {
     if (name.endsWith(".css")) return { __esModule: true, default: new Proxy({}, { get: (_, key) => key }) };
+    if (name === "./TeacherWeekSchedule") return { TeacherWeekSchedule: () => null };
     if (name === "../personal-course-context") return { loadPersonalCourseContext: async () => null };
     if (name === "../discovery-navigation") return discoveryNavigation;
     if (name === "../CourseReturnLink") return { useCourseReturn: () => null };
@@ -47,7 +48,7 @@ test("standalone teacher directory keeps its main landmark, masthead, hero and i
   assert.match(html, /^<main class="page" id="main-content">/);
   assert.match(html, /<nav aria-label="教师页导航"/);
   assert.match(html, /<h1 id="teachers-title">教师评价<\/h1>/);
-  assert.match(html, /同名教师请核对学院。/);
+  assert.match(html, /点老师姓名查看课表。同名教师请核对学院。/);
   assert.match(html, /id="teacher-name-query"[^>]*value="李老师"/);
   assert.match(html, /<option value="会计学院" selected="">会计学院<\/option>/);
 });
@@ -91,7 +92,7 @@ test("only standalone mode owns history while all result links and pagination ke
   assert.match(history?.body ?? "", /^\(\) => \{\s*if \(embedded\) return;/);
   assert.equal(history?.dependencies, "[embedded, requestQuery, college]");
   assert.equal((source.match(/window\.history\.replaceState/g) ?? []).length, 1);
-  assert.match(source, /<Link key=\{teacher\.id\} href=\{withCourseReturn\(`\/teachers\/\$\{teacher\.id\}`, courseReturn \?\? undefined\)\}/);
+  assert.match(source, /<Link className=\{styles\.teacherLink\} href=\{withCourseReturn\(`\/teachers\/\$\{teacher\.id\}`, courseReturn \?\? undefined\)\}/);
   assert.match(history.body, /safeCourseReturn/);
   assert.equal(discoveryNavigation.withCourseReturn("/teachers/exact-uuid"), "/teachers/exact-uuid");
   assert.match(source, /new Set\(current\.map\(\(teacher\) => teacher\.id\)\)/);

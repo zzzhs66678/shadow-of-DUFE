@@ -266,6 +266,11 @@
   margin-top: 2px;
 }
 
+.lesson .sectionText {
+  color: var(--room-ink);
+  margin-top: 4px;
+}
+
 .emptyCell {
   align-self: center;
   color: color-mix(in srgb, var(--room-muted) 40%, transparent);
