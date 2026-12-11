@@ -30,6 +30,7 @@ async function mockSearch(page: Page, teachers: (typeof accounting)[]) {
       ...meeting,
       location: `${meeting.building} ${meeting.room}`,
       sectionLabel: "课序 01",
+      classNames: meeting.id === "other" ? "经济2402" : "会计2401、会计2402",
     }));
     if (sourceName) return route.fulfill({ json: { sourceName, periods, schedules: [schedules[3]] } });
     if (!teacherId) return route.fulfill({ json: { items: teachers.length ? [] : [
@@ -38,7 +39,7 @@ async function mockSearch(page: Page, teachers: (typeof accounting)[]) {
     return route.fulfill({ json: { teacherId, periods,
       schedules: teacherId === accounting.id ? [
         ...schedules.slice(0, 2),
-        { ...schedules[0], id: "other-section", courseId: "51130563", sectionLabel: "课序 02" },
+        { ...schedules[0], id: "other-section", courseId: "51130563", sectionLabel: "课序 02", classNames: "金融2403" },
       ] : [schedules[2]],
     } });
   });
@@ -58,6 +59,17 @@ test("single search result shows the shared grid and filters meetings by exact t
   await expect(table.getByText(/课号 51130563 · 课序 02/)).toBeVisible();
   await expect(table.getByText("上学年的记录")).toHaveCount(0);
   await expect(table.getByText("同名教师的课程")).toHaveCount(0);
+
+  const lesson = table.getByRole("button", { name: /查看证券投资的教学班.*课序 02/ });
+  await lesson.click();
+  const detail = page.getByRole("dialog", { name: "证券投资" });
+  await expect(detail).toContainText("金融2403");
+  await expect(detail).toContainText("51130563");
+  await expect(detail).not.toContainText("会计2401");
+  await expect(detail.getByRole("button", { name: "关闭" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(detail).toHaveCount(0);
+  await expect(lesson).toBeFocused();
 
   await schedule.getByRole("button", { name: "查看全周" }).click();
   await expect(table.getByRole("columnheader")).toHaveCount(8);
@@ -84,6 +96,10 @@ test("opening schedules for same-name search results keeps their teaching sectio
   await second.click();
   await expect(page.getByRole("table").getByText("同名教师的课程")).toBeVisible();
   await expect(page.getByRole("table").getByText("证券投资")).toHaveCount(0);
+  await page.getByRole("button", { name: /查看同名教师的课程的教学班/ }).click();
+  await expect(page.getByRole("dialog")).toContainText("经济2402");
+  await expect(page.getByRole("dialog")).toContainText("示例教师（经济学院）");
+  await page.getByRole("dialog").getByRole("button", { name: "关闭" }).click();
   await expect(first).toHaveAttribute("aria-expanded", "false");
   await page.getByRole("button", { name: "清空教师搜索" }).click();
   await expect(page.getByRole("table")).toHaveCount(0);
@@ -97,6 +113,28 @@ test("schedule-only names can be found without borrowing a teacher profile or re
   await expect(page.getByRole("table").getByText("上学年的记录")).toBeVisible();
   await expect(page.getByRole("table").getByText(/课序 01/)).toBeVisible();
   await expect(page.getByRole("link", { name: /阅读评价.*示例教师/ })).toHaveCount(0);
+  await page.getByRole("button", { name: /查看上学年的记录的教学班/ }).click();
+  await expect(page.getByRole("dialog")).toContainText("示例教师（学院待核对）");
+  await page.getByRole("dialog").getByRole("button", { name: "关闭" }).click();
   await name.click();
   await expect(page.getByRole("table")).toHaveCount(0);
+});
+
+test("teacher profile opens the same teaching section and keeps reviews available", async ({ page }) => {
+  await mockSearch(page, [accounting]);
+  await page.route(`**/api/teachers/${accounting.id}`, (route) => route.fulfill({
+    json: { teacher: { ...accounting, courseCount: 1, sections: [], textbooks: [] } },
+  }));
+  await page.route(`**/api/teachers/${accounting.id}/my-review`, (route) => route.fulfill({ status: 401 }));
+  await page.route(`**/api/teachers/${accounting.id}/reviews?*`, (route) => route.fulfill({
+    json: { items: [], nextCursor: null },
+  }));
+  await page.getByRole("link", { name: /阅读评价，示例教师/ }).click();
+  await expect(page.getByRole("heading", { name: "示例教师", exact: true })).toBeVisible();
+  await page.getByText("查看一周课表", { exact: true }).click();
+  await page.getByRole("button", { name: /查看证券投资的教学班.*课序 01/ }).click();
+  const detail = page.getByRole("dialog", { name: "证券投资" });
+  await expect(detail).toContainText("会计2401、会计2402");
+  await detail.getByRole("button", { name: "关闭" }).click();
+  await expect(page.getByRole("heading", { name: "学生评价", exact: true })).toBeAttached();
 });

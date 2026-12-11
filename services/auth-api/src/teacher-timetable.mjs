@@ -69,6 +69,7 @@ export function indexTeacherTimetables(catalog, identities, links) {
       weekday: meeting.weekday, block: meeting.block, weeks: meeting.weeks,
       timeText: meeting.timeText, location: [meeting.building, meeting.room].filter(Boolean).join(" "),
       sectionLabel: sequence ? `课序 ${sequence}` : "",
+      classNames: meeting.classNames ?? "",
     };
 
     // Imported overlays cover the complete assignment for the meeting.

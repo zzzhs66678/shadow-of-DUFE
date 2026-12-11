@@ -87,6 +87,7 @@ export default function RoomWeekSchedule({
           periods={periods}
           lessons={lessons}
           onLesson={onLesson}
+          lessonIdPrefix="room-lesson"
         />
       )}
 
@@ -104,7 +105,8 @@ type WeekScheduleBoardProps = {
   selectedDayLabel?: string;
   periods: WeekSchedulePeriod[];
   lessons: WeekScheduleLesson[];
-  onLesson?: (id: string) => void;
+  onLesson?: (id: string, trigger: HTMLButtonElement) => void;
+  lessonIdPrefix?: string;
 };
 
 export function WeekScheduleBoard({
@@ -115,6 +117,7 @@ export function WeekScheduleBoard({
   periods,
   lessons,
   onLesson,
+  lessonIdPrefix = id,
 }: WeekScheduleBoardProps) {
   const [showFullWeek, setShowFullWeek] = useState(false);
   const sortedLessons = [...lessons].sort(
@@ -209,10 +212,11 @@ export function WeekScheduleBoard({
                         <article className={styles.lesson} key={lesson.id}>
                           {onLesson ? <button
                             type="button"
-                            id={`room-lesson-${lesson.id}`}
+                            id={`${lessonIdPrefix}-${lesson.id}`}
                             className={styles.lessonLink}
-                            aria-label={`查看${lesson.title}的教学班，${lesson.teacher}`}
-                            onClick={() => onLesson(lesson.id)}
+                            aria-haspopup="dialog"
+                            aria-label={[`查看${lesson.title || "这门课"}的教学班`, lesson.teacher, lesson.sectionText].filter(Boolean).join("，")}
+                            onClick={(event) => onLesson(lesson.id, event.currentTarget)}
                           >
                             <strong>{lesson.title || "课程名称未提供"}</strong>
                             <span>{lesson.location ?? (lesson.teacher || "教师未提供")}</span>

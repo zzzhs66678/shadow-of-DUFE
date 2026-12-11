@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { WeekScheduleBoard, type WeekScheduleLesson, type WeekSchedulePeriod } from "../RoomWeekSchedule";
 import { scheduleOccursInWeek, schoolWeek, teachingTerms, teachingWeekCount, type Term } from "../teaching-week";
 import styles from "./teachers.module.css";
@@ -9,11 +9,19 @@ type TimetableTarget =
   | { teacherId: string; sourceName?: never }
   | { sourceName: string; teacherId?: never };
 
+type TimetableMeeting = WeekScheduleLesson & {
+  term: Term;
+  weeks: number[];
+  courseId: string;
+  sectionLabel: string;
+  classNames?: string;
+};
+
 type TimetableData = {
   teacherId?: string;
   sourceName?: string;
   periods: WeekSchedulePeriod[];
-  schedules: Array<WeekScheduleLesson & { term: Term; weeks: number[]; courseId: string; sectionLabel: string }>;
+  schedules: TimetableMeeting[];
 };
 
 const terms: Term[] = ["fall", "spring"];
@@ -36,6 +44,14 @@ export function TeacherWeekSchedule({ id, teacherId, sourceName, name, college }
   const [data, setData] = useState<TimetableData | null>(null);
   const [failed, setFailed] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [selectedMeeting, setSelectedMeeting] = useState<TimetableMeeting>();
+  const detailDialog = useRef<HTMLDialogElement>(null);
+  const lessonTrigger = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const dialog = detailDialog.current;
+    if (selectedMeeting && dialog && !dialog.open) dialog.showModal();
+  }, [selectedMeeting]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -83,6 +99,7 @@ export function TeacherWeekSchedule({ id, teacherId, sourceName, name, college }
     const course = sameSlot && meeting.courseId ? `课号 ${meeting.courseId}` : "";
     return {
       ...meeting,
+      teacher: name,
       location: meeting.location || "地点未标注",
       timeText: meeting.timeText.replace(/\s*(?:星期|周)[一二三四五六日天](?=\s|第|$)\s*/u, " ").trim(),
       sectionText: [course, section].filter(Boolean).join(" · "),
@@ -95,6 +112,7 @@ export function TeacherWeekSchedule({ id, teacherId, sourceName, name, college }
         <div>
           <h4 id={`${id}-title`}>{sourceName ? "一周排课记录" : "一周课表"}</h4>
           {Boolean(data?.schedules.length) && <p className={styles.scheduleDates}>{weekDateRange}</p>}
+          {lessons.length > 0 && <p className={styles.scheduleDates}>点课程查看上课班级</p>}
         </div>
         {Boolean(data?.schedules.length) && <div className={styles.scheduleFilters}>
           <label>学期
@@ -135,7 +153,39 @@ export function TeacherWeekSchedule({ id, teacherId, sourceName, name, college }
           selectedDayLabel="今天"
           periods={data.periods}
           lessons={lessons}
+          onLesson={(meetingId, trigger) => {
+            const meeting = weekMeetings.find((item) => item.id === meetingId);
+            if (!meeting) return;
+            lessonTrigger.current = trigger;
+            setSelectedMeeting(meeting);
+          }}
         />
+      )}
+      {selectedMeeting && (
+        <dialog
+          ref={detailDialog}
+          className={styles.scheduleDialog}
+          aria-labelledby={`${id}-lesson-title`}
+          onClose={() => {
+            setSelectedMeeting(undefined);
+            lessonTrigger.current?.focus();
+          }}
+        >
+          <header>
+            <div>
+              <p>教学班详情</p>
+              <h2 id={`${id}-lesson-title`}>{selectedMeeting.title || "课程名称未提供"}</h2>
+            </div>
+            <form method="dialog"><button type="submit" autoFocus>关闭</button></form>
+          </header>
+          <dl>
+            <dt>上课班级</dt><dd><strong>{selectedMeeting.classNames?.trim() || "班级未标注"}</strong></dd>
+            <dt>课号 / 课序</dt><dd>{[selectedMeeting.courseId, selectedMeeting.sectionLabel].filter(Boolean).join(" · ") || "未标注"}</dd>
+            <dt>任课教师</dt><dd>{name}（{college ?? "学院待核对"}）</dd>
+            <dt>上课时间</dt><dd>{selectedMeeting.timeText || "未标注"}</dd>
+            <dt>上课地点</dt><dd>{selectedMeeting.location || "未标注"}</dd>
+          </dl>
+        </dialog>
       )}
     </section>
   );

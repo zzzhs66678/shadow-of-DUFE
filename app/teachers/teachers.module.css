@@ -180,6 +180,36 @@
 .weekNavigation button:hover:not(:disabled) { background: var(--dufe-paper-raised); }
 .weekNavigation :is(button, select):focus-visible { z-index: 1; }
 
+.scheduleDialog {
+  background: var(--dufe-paper-raised);
+  border: 1px solid var(--dufe-line);
+  border-top: 3px solid var(--dufe-red);
+  color: var(--dufe-ink);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: clamp(16px, 4vw, 26px);
+  width: min(540px, calc(100% - 32px));
+}
+.scheduleDialog::backdrop { background: rgb(28 25 22 / .48); }
+.scheduleDialog header { align-items: start; display: flex; gap: 12px; justify-content: space-between; }
+.scheduleDialog header p { color: var(--dufe-red-deep); font-size: 13px; margin: 0 0 4px; }
+.scheduleDialog h2 { font: 500 22px/1.35 var(--journal-display, serif); margin: 0; overflow-wrap: anywhere; }
+.scheduleDialog header button {
+  background: transparent;
+  border: 1px solid var(--dufe-line);
+  color: var(--dufe-red-deep);
+  cursor: pointer;
+  font: inherit;
+  min-height: 44px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+.scheduleDialog dl { border-top: 1px solid var(--dufe-line); display: grid; gap: 10px 12px; grid-template-columns: auto minmax(0, 1fr); line-height: 1.55; margin: 16px 0 0; padding-top: 14px; }
+.scheduleDialog dt { color: var(--dufe-muted); font-size: 13px; }
+.scheduleDialog dd { font-size: 14px; margin: 0; overflow-wrap: anywhere; }
+.profileSchedule { margin: 0 auto; max-width: 1180px; padding: 0 20px; }
+.profileSchedule > summary { color: var(--dufe-red-deep); cursor: pointer; font-size: 14px; margin: 0 auto; max-width: 760px; min-height: 44px; padding: 12px 0; }
+
 .state, .fullState { border-left: 4px solid var(--dufe-red); margin: 52px auto; max-width: 760px; padding: 24px 30px; }
 .state b, .fullState b { display: block; font: 500 24px/1.35 var(--journal-display, serif); }
 .state p { color: var(--dufe-muted); line-height: 1.7; }

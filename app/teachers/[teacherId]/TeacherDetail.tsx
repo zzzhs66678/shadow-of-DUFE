@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { FormField } from "../../FormField";
 import { PublicMasthead } from "../../PublicMasthead";
 import { TeacherReviewDiscussion } from "../TeacherReviewDiscussion";
+import { TeacherWeekSchedule } from "../TeacherWeekSchedule";
 import styles from "../teachers.module.css";
 
 type TeacherDetailData = {
@@ -53,6 +54,7 @@ export function TeacherDetail({
   initialCourseId?: string;
 }) {
   const [teachingOpen, setTeachingOpen] = useState(initialPanel === "teaching" || Boolean(initialCourseId));
+  const [scheduleOpen, setScheduleOpen] = useState(false);
   const textbookTarget = useRef<HTMLElement | null>(null);
   const locatedCourse = useRef("");
   const [courseFilter, setCourseFilter] = useState(initialCourseId);
@@ -339,6 +341,12 @@ export function TeacherDetail({
         <h1>{teacher.displayName}</h1>
         <Link href={`/teachers?college=${encodeURIComponent(teacher.collegeName)}`}>{teacher.collegeName}</Link>
       </header>
+
+      <details className={styles.profileSchedule} open={scheduleOpen} onToggle={(event) => setScheduleOpen(event.currentTarget.open)}>
+        <summary>查看一周课表</summary>
+        {scheduleOpen && <TeacherWeekSchedule key={teacher.id} id={`profile-schedule-${teacher.id}`}
+          teacherId={teacher.id} name={teacher.displayName} college={teacher.collegeName} />}
+      </details>
 
       <div className={styles.profileContent}>
       <section className={styles.reviews} aria-labelledby="teacher-reviews-title">

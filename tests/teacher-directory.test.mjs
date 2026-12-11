@@ -129,11 +129,11 @@ test("teacher timetables keep same-name UUIDs separate and preserve unlinked pub
     const meeting = (id, courseId, teacher = "同名教师", extra = {}) => ({
       id, courseId, teacher, title: "同名课程", term: "fall", sourceRow: "1",
       sectionId: `fall-${courseId}-01-1`, weekday: 1, block: 1, weeks: [1, 9],
-      timeText: "1、9周 星期一 第1–2节", building: "之远楼", room: "206", ...extra,
+      timeText: "1、9周 星期一 第1–2节", building: "之远楼", room: "206", classNames: "会计2401、会计2402", ...extra,
     });
     const catalog = { catalogId, courses: [{ teachers: ["目录教师", "同名教师", "隐去教师"] }], periods: [{ block: 1, short: "1–2节", time: "08:00–09:35" }], schedules: [
       meeting("one", "C1"), meeting("one-other-time", "C1", "同名教师", { weekday: 6, weeks: [7] }),
-      meeting("two", "C2", "同名教师", { sectionId: "fall-C2-03-1", courseSequence: "01" }),
+      meeting("two", "C2", "同名教师", { sectionId: "fall-C2-03-1", courseSequence: "01", classNames: "经济2402" }),
       meeting("ambiguous", "C3"), meeting("old", "C4"),
       meeting("hidden", "C5", "隐去教师"),
       meeting("unindexed", "C6", "排课教师"),
@@ -156,6 +156,8 @@ test("teacher timetables keep same-name UUIDs separate and preserve unlinked pub
     const ids = (result) => result.schedules.map((item) => item.id);
     assert.deepEqual(ids(one), ["one", "one-other-time", "changed"]);
     assert.deepEqual(ids(two), ["two", "inherited"]);
+    assert.equal(one.schedules[0].classNames, "会计2401、会计2402");
+    assert.equal(two.schedules[0].classNames, "经济2402");
     assert.deepEqual(one.schedules.map((item) => item.weeks), [[1, 9], [7], [1, 9]]);
     assert.deepEqual(namesFound.map((entry) => entry.name).sort(), ["同名教师", "排课教师", "目录教师"].sort());
     assert.equal(await store.getTeacherTimetable({ teacherId: hidden }), null);
