@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { WeekScheduleBoard, type WeekScheduleLesson, type WeekSchedulePeriod } from "../RoomWeekSchedule";
 import { scheduleOccursInWeek, schoolWeek, teachingTerms, teachingWeekCount, type Term } from "../teaching-week";
+import { catalogTeachingTerms } from "../../services/auth-api/src/catalog/teaching-terms.mjs";
 import styles from "./teachers.module.css";
 
 type TimetableTarget =
@@ -31,16 +32,23 @@ const calendarDate = new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai
 const dayMs = 86_400_000;
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+function initialWeek(now: Date, term: Term, schedules: TimetableMeeting[]) {
+  if (!catalogTeachingTerms[term].historical) return Math.max(1, schoolWeek(now, term).week);
+  const weeks = schedules.filter((meeting) => meeting.term === term).flatMap((meeting) => meeting.weeks);
+  return weekOptions.find((week) => weeks.includes(week)) ?? 1;
+}
+
 export function TeacherWeekSchedule({ id, teacherId, sourceName, name, college }: TimetableTarget & {
   id: string;
   name: string;
   college?: string;
 }) {
   const [now] = useState(() => new Date());
-  const currentTerm = schoolWeek(now, "spring").state === "before" ? "fall" : "spring";
+  const currentTerm = !catalogTeachingTerms.spring.historical && schoolWeek(now, "spring").state !== "before" ? "spring" : "fall";
   const [term, setTerm] = useState<Term>(currentTerm);
   const termWeek = schoolWeek(now, term);
-  const [week, setWeek] = useState(() => Math.max(1, termWeek.week));
+  const historical = catalogTeachingTerms[term].historical;
+  const [week, setWeek] = useState(() => initialWeek(now, currentTerm, []));
   const [data, setData] = useState<TimetableData | null>(null);
   const [failed, setFailed] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -73,7 +81,7 @@ export function TeacherWeekSchedule({ id, teacherId, sourceName, name, college }
         const firstScheduledTerm = result.schedules[0]?.term;
         if (firstScheduledTerm && !result.schedules.some((meeting) => meeting.term === currentTerm)) {
           setTerm(firstScheduledTerm);
-          setWeek(Math.max(1, schoolWeek(now, firstScheduledTerm).week));
+          setWeek(initialWeek(now, firstScheduledTerm, result.schedules));
         }
         setData(result);
       } catch {
@@ -87,7 +95,7 @@ export function TeacherWeekSchedule({ id, teacherId, sourceName, name, college }
 
   const weekStart = Date.parse(teachingTerms[term].start) + (week - 1) * 7 * dayMs;
   const weekDateRange = `${calendarDate.format(weekStart)} 至 ${calendarDate.format(weekStart + 6 * dayMs)}`;
-  const activeThisWeek = termWeek.state === "active" && termWeek.week === week;
+  const activeThisWeek = !historical && termWeek.state === "active" && termWeek.week === week;
   const termMeetings = data?.schedules.filter((meeting) => meeting.term === term) ?? [];
   const scheduledWeeks = new Set(termMeetings.flatMap((meeting) => meeting.weeks));
   const weekMeetings = termMeetings.filter((meeting) => scheduleOccursInWeek(meeting, week));
@@ -111,7 +119,7 @@ export function TeacherWeekSchedule({ id, teacherId, sourceName, name, college }
       <header className={styles.scheduleHeader}>
         <div>
           <h4 id={`${id}-title`}>{sourceName ? "一周排课记录" : "一周课表"}</h4>
-          {Boolean(data?.schedules.length) && <p className={styles.scheduleDates}>{weekDateRange}</p>}
+          {Boolean(data?.schedules.length) && <p className={styles.scheduleDates}>{historical ? catalogTeachingTerms[term].label : weekDateRange}</p>}
           {lessons.length > 0 && <p className={styles.scheduleDates}>点课程查看上课班级</p>}
         </div>
         {Boolean(data?.schedules.length) && <div className={styles.scheduleFilters}>
@@ -119,9 +127,9 @@ export function TeacherWeekSchedule({ id, teacherId, sourceName, name, college }
             <select value={term} onChange={(event) => {
               const season = event.target.value as Term;
               setTerm(season);
-              setWeek(Math.max(1, schoolWeek(now, season).week));
+              setWeek(initialWeek(now, season, data?.schedules ?? []));
             }}>
-              {terms.map((season) => <option key={season} value={season}>{teachingTerms[season].label}</option>)}
+              {terms.map((season) => <option key={season} value={season}>{catalogTeachingTerms[season].label}</option>)}
             </select>
           </label>
           <div className={styles.weekNavigation} role="group" aria-label="切换教学周">
@@ -179,6 +187,7 @@ export function TeacherWeekSchedule({ id, teacherId, sourceName, name, college }
             <form method="dialog"><button type="submit" autoFocus>关闭</button></form>
           </header>
           <dl>
+            {historical && <><dt>排课来源</dt><dd>{catalogTeachingTerms[term].label}</dd></>}
             <dt>上课班级</dt><dd><strong>{selectedMeeting.classNames?.trim() || "班级未标注"}</strong></dd>
             <dt>课号 / 课序</dt><dd>{[selectedMeeting.courseId, selectedMeeting.sectionLabel].filter(Boolean).join(" · ") || "未标注"}</dd>
             <dt>任课教师</dt><dd>{name}（{college ?? "学院待核对"}）</dd>

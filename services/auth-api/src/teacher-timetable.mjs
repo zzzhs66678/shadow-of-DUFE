@@ -1,5 +1,6 @@
+import { catalogTeachingTerms } from "./catalog/teaching-terms.mjs";
+
 const publicStatuses = new Set(["pending", "active"]);
-const termKeys = { fall: "2026-2027-fall", spring: "2026-2027-spring" };
 
 function nameKey(value) {
   return value.normalize("NFKC").trim().replace(/\s+/gu, " ").toLocaleLowerCase("zh-CN");
@@ -58,14 +59,16 @@ export function indexTeacherTimetables(catalog, identities, links) {
   const scheduledNames = new Set();
   const blocks = new Set(catalog.periods.map((period) => period.block));
   for (const meeting of catalog.schedules) {
-    if (!Object.hasOwn(termKeys, meeting.term) ||
+    if (!Object.hasOwn(catalogTeachingTerms, meeting.term) ||
         !Number.isInteger(meeting.weekday) || meeting.weekday < 1 || meeting.weekday > 7 ||
         !blocks.has(meeting.block) || !meeting.weeks?.length) continue;
     const printedNames = printedTeacherNames(meeting.teacher);
     for (const key of printedNames.keys()) scheduledNames.add(key);
     const sequence = sequenceFor(meeting);
+    const { academicTermKey, historical } = catalogTeachingTerms[meeting.term];
     const schedule = {
       id: meeting.id, term: meeting.term, title: meeting.title, courseId: meeting.courseId,
+      termKey: academicTermKey, historical,
       weekday: meeting.weekday, block: meeting.block, weeks: meeting.weeks,
       timeText: meeting.timeText, location: [meeting.building, meeting.room].filter(Boolean).join(" "),
       sectionLabel: sequence ? `课序 ${sequence}` : "",
@@ -82,7 +85,7 @@ export function indexTeacherTimetables(catalog, identities, links) {
 
     const resolved = new Set();
     for (const [key, name] of printedNames) {
-      const owners = !linked && sequence && sectionOwners.get(sectionKey(termKeys[meeting.term], meeting.courseId, sequence, key));
+      const owners = !linked && sequence && sectionOwners.get(sectionKey(academicTermKey, meeting.courseId, sequence, key));
       if (owners && owners.size === 1) {
         const [id] = owners;
         if (!resolved.has(id)) {

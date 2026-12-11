@@ -16,8 +16,8 @@ const catalog = {
   ].map((meeting) => ({ ...meeting, term: "fall", teacher: "示例教师" })),
 };
 
-async function mockSearch(page: Page, teachers: (typeof accounting)[]) {
-  await page.clock.setFixedTime(new Date("2026-10-08T01:00:00Z"));
+async function mockSearch(page: Page, teachers: (typeof accounting)[], historical = false) {
+  await page.clock.setFixedTime(new Date(historical ? "2027-03-23T01:00:00Z" : "2026-10-08T01:00:00Z"));
   await page.route("**/api/auth/session", (route) => route.fulfill({ json: { authenticated: false } }));
   await page.route("**/api/teachers/colleges", (route) => route.fulfill({ json: { items: [] } }));
   await page.route("**/api/teachers?*", (route) => route.fulfill({ json: { items: teachers, nextCursor: null } }));
@@ -40,11 +40,27 @@ async function mockSearch(page: Page, teachers: (typeof accounting)[]) {
       schedules: teacherId === accounting.id ? [
         ...schedules.slice(0, 2),
         { ...schedules[0], id: "other-section", courseId: "51130563", sectionLabel: "课序 02", classNames: "金融2403" },
+        ...(historical ? [{ ...schedules[3], term: "spring", weeks: [4], timeText: "4周 星期二 第1–2节" }] : []),
       ] : [schedules[2]],
     } });
   });
   await page.goto("/teachers?q=" + encodeURIComponent(accounting.displayName));
 }
+
+test("the archived spring schedule has the source year and no current dates", async ({ page }) => {
+  await mockSearch(page, [accounting], true);
+  const schedule = page.getByRole("region", { name: "一周课表", exact: true });
+  const term = schedule.getByRole("combobox", { name: "学期" });
+  await expect(term).toHaveValue("fall");
+  await expect(term.getByRole("option", { name: /2026–2027 学年第二学期/ })).toHaveCount(0);
+  await term.selectOption("spring");
+  await expect(schedule.getByRole("combobox", { name: "教学周" })).toHaveValue("4");
+  await expect(schedule.getByText("历史课表 · 2025–2026 学年第二学期", { exact: true }).first()).toBeVisible();
+  await expect(schedule.getByRole("table").getByText("今天")).toHaveCount(0);
+  await expect(schedule.getByText(/\d+\/\d+ 至 \d+\/\d+/)).toHaveCount(0);
+  await schedule.getByRole("button", { name: /上学年的记录的教学班/ }).click();
+  await expect(page.getByRole("dialog")).toContainText("历史课表 · 2025–2026 学年第二学期");
+});
 
 test("single search result shows the shared grid and filters meetings by exact teaching week", async ({ page }) => {
   await mockSearch(page, [accounting]);

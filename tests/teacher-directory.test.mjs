@@ -104,6 +104,8 @@ test("teacher timetables keep same-name UUIDs separate and preserve unlinked pub
       [names[1], "C3", "2026-2027-fall", "同名教师"],
       [names[0], "C4", "2025-2026-fall", "同名教师"],
       [names[0], "C9", "2026-2027-fall", "同名教师"],
+      [names[0], "C10", "2026-2027-spring", "同名教师"],
+      [names[1], "C10", "2025-2026-spring", "同名教师"],
       [names[2], "C5", "2026-2027-fall", "隐去教师"],
     ]) {
       await db.query(`INSERT INTO teacher_course_sections
@@ -138,6 +140,7 @@ test("teacher timetables keep same-name UUIDs separate and preserve unlinked pub
       meeting("hidden", "C5", "隐去教师"),
       meeting("unindexed", "C6", "排课教师"),
       meeting("inherited", "C7"), meeting("changed", "C8"), meeting("withdrawn", "C9"),
+      meeting("archived", "C10", "同名教师", { term: "spring", sectionId: "spring-C10-01-1" }),
       meeting("unknown-week", "C6", "无时段教师", { weeks: [] }),
     ] };
     let reads = 0;
@@ -155,7 +158,10 @@ test("teacher timetables keep same-name UUIDs separate and preserve unlinked pub
     ]);
     const ids = (result) => result.schedules.map((item) => item.id);
     assert.deepEqual(ids(one), ["one", "one-other-time", "changed"]);
-    assert.deepEqual(ids(two), ["two", "inherited"]);
+    assert.deepEqual(ids(two), ["two", "inherited", "archived"]);
+    assert.equal(two.schedules[2].termKey, "2025-2026-spring");
+    assert.equal(two.schedules[2].historical, true);
+    assert.equal(one.schedules[0].historical, false);
     assert.equal(one.schedules[0].classNames, "会计2401、会计2402");
     assert.equal(two.schedules[0].classNames, "经济2402");
     assert.deepEqual(one.schedules.map((item) => item.weeks), [[1, 9], [7], [1, 9]]);
