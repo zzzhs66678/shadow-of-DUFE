@@ -33,7 +33,8 @@ test("public surfaces use direct labels without duplicate introductions", () => 
 test("teacher identity, history, uncertainty and publication boundaries remain explicit", () => {
   assert.match(teachers, /同名教师请核对学院/u);
   assert.match(teachers, /来自已导入课表/u);
-  assert.match(teachers, /同名记录不会自动合并/u);
+  assert.match(teachers, /teacherId=\{teacher\.id\}/u);
+  assert.match(teachers, /学院待核对/u);
   for (const text of ["历史评价", "评价当前未公开", "评价已隐藏，审核期间不可修改，仍可删除", "确定删除这条评价？", "请核对后再保存", "请保留当前内容后重试", "待核对", "原表未提供"]) {
     assert.ok(detail.includes(text), text);
   }
