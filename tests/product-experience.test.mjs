@@ -771,7 +771,7 @@ test("global teacher search opens the disambiguating teacher directory", () => {
 
 test("an empty teacher catalog does not pretend reviews are usable", () => {
   assert.match(teacherExplorerSource, /暂无教师档案，暂时无法评价/);
-  assert.match(teacherExplorerSource, /同名记录不会自动合并/);
+  assert.match(teacherExplorerSource, /items\.length === 0 && source\.status === "ready" && source\.items\.length === 0/);
 });
 
 test("public compliance pages expose filing, privacy, terms, and deletion paths", async () => {
