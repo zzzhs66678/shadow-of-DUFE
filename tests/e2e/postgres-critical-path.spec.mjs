@@ -251,9 +251,10 @@ test("users and an administrator complete the release browser path", async ({
     ).toBeVisible();
 
     await secondOwner.goto(`/teachers?q=${encodeURIComponent(teacher.displayName)}`);
-    await expect(secondOwner.getByRole("link", { name: new RegExp(teacher.displayName, "u") }).getByText(teacher.collegeName, { exact: true })).toBeVisible();
+    await expect(secondOwner.getByRole("button", { name: new RegExp(teacher.displayName, "u") }).getByText(teacher.collegeName, { exact: true })).toBeVisible();
+    await expect(secondOwner.getByText("暂无已核对到这位老师的公开排课。", { exact: true })).toBeVisible();
     await secondOwner
-      .getByRole("link", { name: new RegExp(teacher.displayName, "u") })
+      .getByRole("link", { name: `阅读评价，${teacher.displayName}（${teacher.collegeName}）`, exact: true })
       .click();
     await expect(
       secondOwner.getByRole("heading", { name: teacher.displayName }),
