@@ -71,9 +71,8 @@ import { CompetitionsGateway } from "./competitions/CompetitionsGateway";
 import { WallEntry, WallOriginRestore } from "./community/WallEntry";
 import roomFilterStyles from "./room-time-filter.module.css";
 import { groupRoomsByFloor, roomFloor } from "./room-floors";
-import RoomWeekSchedule, { WeekScheduleBoard } from "./RoomWeekSchedule";
-import { scheduleOccursInWeek, schoolWeek, teachingWeekCount, type Term } from "./teaching-week";
-import { catalogTeachingTerms } from "../services/auth-api/src/catalog/teaching-terms.mjs";
+import RoomWeekSchedule from "./RoomWeekSchedule";
+import { scheduleOccursInWeek, schoolWeek, type Term } from "./teaching-week";
 import {
   anonymousPersonalScope,
   isPersonalCloudBootstrapPending,
@@ -1128,7 +1127,7 @@ function HubApp({ data: initialData }: { data: SiteData }) {
     () =>
       (activePlan?.scheduleIds ?? [])
         .map((id) => schedules.get(id))
-        .filter((item): item is Schedule => Boolean(item) && item?.term === term && !catalogTeachingTerms[term].historical),
+        .filter((item): item is Schedule => Boolean(item) && item?.term === term),
     [activePlan, schedules, term],
   );
   const academicSnapshot = useMemo(
@@ -1631,7 +1630,7 @@ function HubApp({ data: initialData }: { data: SiteData }) {
           key: `room-${fullRoom}`,
           kind: "room",
           title: fullRoom,
-          meta: catalogTeachingTerms[term].historical ? "查看教室历史课表" : "查看今天哪些时段有课",
+          meta: "查看今天哪些时段有课",
           room: schedule.room,
           building: schedule.building,
           score: 2,
@@ -1644,7 +1643,7 @@ function HubApp({ data: initialData }: { data: SiteData }) {
         (a, b) => a.score - b.score || a.title.localeCompare(b.title, "zh-CN"),
       )
       .slice(0, 18);
-  }, [data.courses, data.schedules, materials, query, searchKind, term]);
+  }, [data.courses, data.schedules, materials, query, searchKind]);
 
   const currentWeek = schoolWeek(new Date(), term);
   const nowWeekday = new Date().getDay() || 7;
@@ -1728,13 +1727,9 @@ function HubApp({ data: initialData }: { data: SiteData }) {
   function addSchedules(ids: string[], label?: string) {
     const existing = new Set(activePlan?.scheduleIds ?? []);
     const uniqueIds = [...new Set(ids)];
-    const hasHistorical = uniqueIds.some((id) => {
-      const meeting = schedules.get(id);
-      return meeting && catalogTeachingTerms[meeting.term].historical;
-    });
     const additions = uniqueIds.filter((id) => {
       const candidate = schedules.get(id);
-      return candidate && !catalogTeachingTerms[candidate.term].historical && !existing.has(id) && !planningSchedules.some(
+      return candidate && !existing.has(id) && !planningSchedules.some(
         (active) => isSameScheduledMeeting(candidate, active),
       );
     });
@@ -1747,7 +1742,7 @@ function HubApp({ data: initialData }: { data: SiteData }) {
     setAddFeedback(
       additions.length
         ? `${title}的 ${additions.length} 个时段已加入${academicSnapshot ? "选课方案" : "课表"}`
-        : hasHistorical ? "历史排课可在课程库查看" : `${title} 已在${academicSnapshot ? "教务课表或选课方案" : "课表"}中`,
+        : `${title} 已在${academicSnapshot ? "教务课表或选课方案" : "课表"}中`,
     );
     window.setTimeout(() => setAddFeedback(""), additions.length ? 1700 : 1300);
     if (additions.length && "vibrate" in navigator) navigator.vibrate(28);
@@ -1800,8 +1795,6 @@ function HubApp({ data: initialData }: { data: SiteData }) {
   ];
   const fullDataRequired =
     view === "catalog" || view === "schedule" || view === "rooms";
-  const showSpringArchiveLabel = catalogTeachingTerms.spring.historical &&
-    (!springAcademicSnapshot || view === "catalog" || view === "rooms");
 
   return (
     <main className="site-shell hub-v2" id="main-content">
@@ -1853,12 +1846,12 @@ function HubApp({ data: initialData }: { data: SiteData }) {
               className={term === "spring" ? "active" : ""}
               onClick={() => setTerm("spring")}
               title={
-                showSpringArchiveLabel ? catalogTeachingTerms.spring.label : springAcademicSnapshot
+                springAcademicSnapshot
                   ? `${springAcademicSnapshot.academicYear} ${springAcademicSnapshot.termLabel}`
                   : "下学期"
               }
             >
-              {showSpringArchiveLabel ? "历史春季" : springAcademicSnapshot
+              {springAcademicSnapshot
                 ? `${compactAcademicYear(springAcademicSnapshot.academicYear)} 春`
                 : "下学期"}
             </button>
@@ -1957,7 +1950,6 @@ function HubApp({ data: initialData }: { data: SiteData }) {
         <CatalogPage
           data={data}
           term={term}
-          setTerm={setTerm}
           college={college}
           setCollege={setCollege}
           majorId={majorId}
@@ -1999,23 +1991,9 @@ function HubApp({ data: initialData }: { data: SiteData }) {
         />
       )}
       {view === "rooms" && fullDataStatus === "ready" && (
-        catalogTeachingTerms[term].historical ? (
-          <HistoricalRoomSchedule
-            data={data}
-            term={term}
-            initialBuilding={building}
-            initialRoom={selectedRoom.split("|")[1] ?? ""}
-            onBack={() => { setTerm("fall"); changeRoom(""); }}
-            onLesson={(id) => {
-              const meeting = schedules.get(id);
-              const course = meeting && courses.get(meeting.courseId);
-              if (meeting && course) openCourse(course, meeting.id);
-            }}
-          />
-        ) : <RoomsPage
+        <RoomsPage
           data={data}
           term={term}
-          onOpenHistorical={() => { changeRoom(""); setTerm("spring"); }}
           building={building}
           setBuilding={setBuilding}
           date={date}
@@ -2337,8 +2315,7 @@ function HubApp({ data: initialData }: { data: SiteData }) {
         <CourseDrawer
           key={`${selectedCourse.id}:${selectedMeetingId}`}
           selectedMeetingId={selectedMeetingId}
-          fromRoom={view === "rooms"}
-          term={term}
+          fromRoom={Boolean(selectedRoom)}
           catalogId={data.catalogId}
           course={selectedCourse}
           materials={materials.filter(
@@ -2648,8 +2625,7 @@ function HomePage({
             ? `${academicSnapshot.academicYear} ${academicSnapshot.termLabel}`
             : term === "fall"
               ? "上学期"
-              : catalogTeachingTerms[term].historical ? "历史春季" : "下学期"}
-          {!academicSnapshot && catalogTeachingTerms[term].historical ? "" : ` · ${weekText}`}
+              : "下学期"} · {weekText}
           {saved.profile && (
             <small>
               {profileMajor?.name ?? "我的专业"} ·{" "}
@@ -2984,7 +2960,6 @@ function HomePage({
 function CatalogPage({
   data,
   term,
-  setTerm,
   college,
   setCollege,
   majorId,
@@ -3000,7 +2975,6 @@ function CatalogPage({
 }: {
   data: SiteData;
   term: Term;
-  setTerm: (v: Term) => void;
   college: string;
   setCollege: (v: string) => void;
   majorId: string;
@@ -3125,7 +3099,7 @@ function CatalogPage({
     <div className={`page-wrap catalog-page-v2 ${courseStyles.page}`}>
       <header className={courseStyles.hero}>
         <div className={courseStyles.heroCopy}>
-          <span>{catalogTeachingTerms[term].historical ? catalogTeachingTerms[term].label : academicSnapshot?.termLabel || "上学期"}</span>
+          <span>{academicSnapshot?.termLabel || (term === "fall" ? "上学期" : "下学期")}</span>
           <h1>课程</h1>
         </div>
         <section className={courseStyles.importStatus} aria-label="教务数据状态">
@@ -3374,7 +3348,7 @@ function CatalogPage({
           </form>
           <header className={courseStyles.resultsHeader}>
             <div>
-              <span>{catalogTeachingTerms[term].historical ? catalogTeachingTerms[term].label : "课程库"}</span>
+              <span>课程库</span>
               <h2 id="catalog-title">
                 {majorId
                   ? data.majors.find((item) => item.id === majorId)?.name
@@ -3382,9 +3356,6 @@ function CatalogPage({
               </h2>
             </div>
             <div className={courseStyles.rankSwitch} aria-label="课程排序">
-              {catalogTeachingTerms.spring.historical && <button type="button" onClick={() => setTerm(term === "spring" ? "fall" : "spring")}>
-                {term === "spring" ? "返回本学期课程" : "查看春季历史课程"}
-              </button>}
               <button
                 aria-pressed={ranking === "personal"}
                 onClick={() => setRanking("personal")}
@@ -3419,7 +3390,7 @@ function CatalogPage({
                     </p>
                   </div>
                   <b data-current={isCurrent || undefined}>
-                    {catalogTeachingTerms[term].historical ? "历史课表" : isCurrent ? "本学期" : isPlan ? "培养方案" : ""}
+                    {isCurrent ? "本学期" : isPlan ? "培养方案" : ""}
                   </b>
                   <button onClick={() => onCourse(course)}>查看课程</button>
                 </article>
@@ -4269,8 +4240,6 @@ function TrainingPlanWindow({
             <span>本学期</span>
           ) : status === "passed" ? (
             <span>已完成</span>
-          ) : offerings.length && catalogTeachingTerms[offerings[0].term].historical ? (
-            <span className={academicStyles.mutedAction}>历史课表</span>
           ) : offerings.length && catalogCourse && onAdd ? (
             <button
               onClick={() => {
@@ -4745,9 +4714,7 @@ function SchedulePage({
           <p>
             {academicSnapshot
               ? `${academicSnapshot.academicYear} ${academicSnapshot.termLabel} · ${showPlanning ? "选课预览，不代表教务选课结果" : "教务导入"}`
-              : catalogTeachingTerms[term].historical
-                ? "春季公开课表待更新，历史排课可在课程库查看。"
-                : saved.profile?.className || "还没导入教务课表，也可以手动选课。"}
+              : saved.profile?.className || "还没导入教务课表，也可以手动选课。"}
           </p>
         </div>
         <div className="schedule-heading-actions">
@@ -4978,7 +4945,7 @@ function SchedulePage({
                         </small>
                       </span>
                     </button>
-                    {first && !catalogTeachingTerms[term].historical && (
+                    {first && (
                       <button
                         className="quick-add"
                         onClick={() => {
@@ -5220,7 +5187,7 @@ function SchedulePage({
           {!activeSchedules.length && (
             <div className="timetable-empty">
               <b>这张课表还是空的</b>
-              <p>{catalogTeachingTerms[term].historical ? "从“课程”导入你的教务课表。" : "从“课程”导入教务课表，或点“添加课程”手动选课。"}</p>
+              <p>从“课程”导入教务课表，或点“添加课程”手动选课。</p>
               <button onClick={onOpenCourses}>打开课程中心</button>
             </div>
           )}
@@ -5774,66 +5741,9 @@ function CalendarEditor({
   );
 }
 
-function HistoricalRoomSchedule({
-  data,
-  term,
-  initialBuilding,
-  initialRoom,
-  onBack,
-  onLesson,
-}: {
-  data: SiteData;
-  term: Term;
-  initialBuilding: string;
-  initialRoom: string;
-  onBack: () => void;
-  onLesson: (id: string) => void;
-}) {
-  const archived = data.schedules.filter((meeting) => meeting.term === term && meeting.room && data.buildings.includes(meeting.building));
-  const buildings = data.buildings.filter((building) => archived.some((meeting) => meeting.building === building));
-  const [building, setBuilding] = useState(buildings.includes(initialBuilding) ? initialBuilding : buildings[0] ?? "");
-  const [selectedRoom, setSelectedRoom] = useState(initialRoom);
-  const [week, setWeek] = useState(1);
-  const buildingMeetings = archived.filter((meeting) => meeting.building === building);
-  const rooms = [...new Set(buildingMeetings.map((meeting) => meeting.room))].sort((a, b) => a.localeCompare(b, "zh-CN", { numeric: true }));
-  const room = rooms.includes(selectedRoom) ? selectedRoom : rooms[0] ?? "";
-  const lessons = buildingMeetings.filter((meeting) => meeting.room === room && scheduleOccursInWeek(meeting, week));
-  return (
-    <div className={`page-wrap rooms-page living-spaces rooms-v5 ${roomFilterStyles.compactPage}`}>
-      <header className={roomFilterStyles.heading}>
-        <h1>教室历史课表</h1>
-        <button type="button" className={roomFilterStyles.archiveAction} onClick={onBack}>返回空教室查询</button>
-      </header>
-      <p className={roomFilterStyles.archiveNote}>{catalogTeachingTerms[term].label}。仅供查阅当时的排课记录。</p>
-      {room ? <>
-        <div className={roomFilterStyles.archiveFilters}>
-          <label>教学楼
-            <select value={building} onChange={(event) => { setBuilding(event.target.value); setSelectedRoom(""); }}>
-              {buildings.map((name) => <option key={name}>{name}</option>)}
-            </select>
-          </label>
-          <label>教室
-            <select value={room} onChange={(event) => setSelectedRoom(event.target.value)}>
-              {rooms.map((number) => <option key={number}>{number}</option>)}
-            </select>
-          </label>
-          <label>教学周
-            <select value={week} onChange={(event) => setWeek(Number(event.target.value))}>
-              {Array.from({ length: teachingWeekCount }, (_, index) => <option key={index + 1} value={index + 1}>第 {index + 1} 周</option>)}
-            </select>
-          </label>
-        </div>
-        <WeekScheduleBoard id="historical-room-week" regionLabel={`${building}${room}历史课表第 ${week} 周`}
-          periods={data.periods} lessons={lessons} onLesson={onLesson} />
-      </> : <p>暂无历史教室排课。</p>}
-    </div>
-  );
-}
-
 function RoomsPage({
   data,
   term,
-  onOpenHistorical,
   building,
   setBuilding,
   date,
@@ -5850,7 +5760,6 @@ function RoomsPage({
 }: {
   data: SiteData;
   term: Term;
-  onOpenHistorical: () => void;
   building: string;
   setBuilding: (v: string) => void;
   date: string;
@@ -6036,8 +5945,6 @@ function RoomsPage({
         <header className={roomFilterStyles.heading}>
           <h1>空教室</h1>
           <div className={roomFilterStyles.dateActions}>
-            {catalogTeachingTerms.spring.historical && <button type="button" className={roomFilterStyles.archiveAction}
-              aria-label="查看春季历史课表" onClick={onOpenHistorical}>历史课表</button>}
             {!isCurrentQuery && <button className={roomFilterStyles.reset} type="button" onClick={() => {
               setDate(todayISO());
               setBlock(currentBlock());
@@ -7770,7 +7677,6 @@ function SearchCommand({
 function CourseDrawer({
   catalogId,
   course,
-  term,
   materials,
   materialsStatus,
   offerings,
@@ -7784,7 +7690,6 @@ function CourseDrawer({
 }: {
   catalogId: string;
   course: Course;
-  term: Term;
   materials: Material[];
   materialsStatus: MaterialsLoadStatus;
   offerings: Schedule[];
@@ -7796,7 +7701,6 @@ function CourseDrawer({
   selectedMeetingId?: string;
   fromRoom?: boolean;
 }) {
-  const historical = catalogTeachingTerms[term].historical;
   const drawerRef = useModalFocus<HTMLElement>(true, onClose);
   const returnTo = typeof window === "undefined" ? undefined : localHref(new URL(window.location.href));
   const [showOtherSections, setShowOtherSections] = useState(!selectedMeetingId);
@@ -7821,7 +7725,7 @@ function CourseDrawer({
   }
   const sections = [...sectionMap.entries()]
     .map(([id, meetings]) => {
-      const conflicts = historical ? [] : scheduleConflictDetails(meetings, activeSchedules);
+      const conflicts = scheduleConflictDetails(meetings, activeSchedules);
       return {
         id,
         meetings: meetings.sort(
@@ -7941,10 +7845,9 @@ function CourseDrawer({
         </div>
         <DataFeedback target={{ type: "course", courseId: course.id, ...(selectedMeetingId ? { meetingId: selectedMeetingId } : {}) }} />
         <section className="course-offerings-section">
-          {historical && <p className="quiet-empty">{catalogTeachingTerms[term].label}。仅供查阅当时的教学班。</p>}
           <div className="drawer-section-heading">
             <div>
-              <span className="drawer-label">{historical ? "历史教学班" : !showOtherSections ? "当前教学班" : "选择教学班"}</span>
+              <span className="drawer-label">{!showOtherSections ? "当前教学班" : "选择教学班"}</span>
               <small>
                 {!showOtherSections && focusedSection ? (focusedSection.meetings[0].sectionCode ? `课序号 ${focusedSection.meetings[0].sectionCode}` : `课程号 ${course.id}`) : <>{sections.length} 个教学班 ·{" "}
                 {new Set(offerings.map((item) => item.teacher).filter(Boolean)).size}{" "}
@@ -8026,7 +7929,7 @@ function CourseDrawer({
                 </option>
               ))}
             </select>
-            {!historical && <select
+            <select
               value={conflictFilter}
               onChange={(event) =>
                 setConflictFilter(
@@ -8038,7 +7941,7 @@ function CourseDrawer({
               <option value="all">全部状态</option>
               <option value="available">只看不冲突</option>
               <option value="conflict">只看冲突</option>
-            </select>}
+            </select>
           </div>
           <div className="section-filter-summary">
             <span>找到 {filteredSections.length} 个教学班</span>
@@ -8091,9 +7994,9 @@ function CourseDrawer({
                             teacherName={first.teacher}
                           />
                         ) : <strong>教师未标注</strong>}
-                        {!historical && <span className={section.conflict ? "conflict" : "available"}>
+                        <span className={section.conflict ? "conflict" : "available"}>
                           {section.conflict ? "与当前课表冲突" : "与课表不冲突"}
-                        </span>}
+                        </span>
                       </header>
                       <small>
                         {first.classNames || "班级未标注"}
@@ -8112,7 +8015,7 @@ function CourseDrawer({
                     <footer>
                       <TeachingSectionLinks catalogId={catalogId} scheduleId={first.id}
                         courseId={course.id} materialCount={materials.length} hasTextbook={Boolean(course.textbook)} returnTo={returnTo} />
-                      {!historical && <><button
+                      <button
                         className={`compare-button ${compared ? "active" : ""}`}
                         onClick={() => toggleCompare(section.id)}
                       >
@@ -8130,7 +8033,6 @@ function CourseDrawer({
                       >
                         {added ? "已添加" : `加入${addTarget}`}
                       </button>
-                      </>}
                     </footer>
                   </article>
                 );

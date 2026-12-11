@@ -32,7 +32,9 @@ async function mockSearch(page: Page, teachers: (typeof accounting)[], historica
       sectionLabel: "课序 01",
       classNames: meeting.id === "other" ? "经济2402" : "会计2401、会计2402",
     }));
-    if (sourceName) return route.fulfill({ json: { sourceName, periods, schedules: [schedules[3]] } });
+    if (sourceName) return route.fulfill({ json: { sourceName, periods, schedules: [
+      historical ? { ...schedules[3], term: "spring" } : schedules[3],
+    ] } });
     if (!teacherId) return route.fulfill({ json: { items: teachers.length ? [] : [
       { key: "示例教师", name: "示例教师" },
     ] } });
@@ -60,6 +62,17 @@ test("the archived spring schedule has the source year and no current dates", as
   await expect(schedule.getByText(/\d+\/\d+ 至 \d+\/\d+/)).toHaveCount(0);
   await schedule.getByRole("button", { name: /上学年的记录的教学班/ }).click();
   await expect(page.getByRole("dialog")).toContainText("历史课表 · 2025–2026 学年第二学期");
+});
+
+test("an archive-only result starts in the current academic term", async ({ page }) => {
+  await mockSearch(page, [], true);
+  const schedule = page.getByRole("region", { name: "一周排课记录", exact: true });
+  const term = schedule.getByRole("combobox", { name: "学期" });
+  await expect(term).toHaveValue("fall");
+  await expect(schedule.getByText("本学期暂无公开排课，可切换学期查看其他记录。")).toBeVisible();
+  await expect(schedule.getByRole("table")).toHaveCount(0);
+  await term.selectOption("spring");
+  await expect(schedule.getByRole("table")).toContainText("上学年的记录");
 });
 
 test("single search result shows the shared grid and filters meetings by exact teaching week", async ({ page }) => {

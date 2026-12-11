@@ -6,37 +6,6 @@
   margin-bottom: 12px;
 }
 
-.archiveAction {
-  background: transparent;
-  border: 0;
-  color: var(--dufe-red-deep, #8a1c21);
-  cursor: pointer;
-  font: inherit;
-  min-height: 44px;
-  padding: 0 4px;
-  text-underline-offset: 4px;
-  text-decoration: underline;
-}
-
-.archiveNote { color: var(--journal-muted, #615d56); margin: 0 0 12px; }
-
-.archiveFilters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  margin-bottom: 12px;
-}
-
-.archiveFilters label { align-items: center; display: flex; gap: 6px; }
-.archiveFilters select {
-  background: var(--journal-paper, #f5f1e8);
-  border: 1px solid var(--journal-line, #c9c3b9);
-  color: var(--journal-ink, #1d1c19);
-  font: inherit;
-  min-height: 44px;
-  padding: 4px 8px;
-}
-
 .heading {
   align-items: center;
   display: flex;

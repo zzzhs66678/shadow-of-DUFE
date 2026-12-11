@@ -78,7 +78,7 @@ export function TeacherWeekSchedule({ id, teacherId, sourceName, name, college }
         if (result.teacherId !== teacherId || result.sourceName !== sourceName) {
           throw new Error("teacher_schedule_mismatch");
         }
-        const firstScheduledTerm = result.schedules[0]?.term;
+        const firstScheduledTerm = result.schedules.find((meeting) => !catalogTeachingTerms[meeting.term].historical)?.term;
         if (firstScheduledTerm && !result.schedules.some((meeting) => meeting.term === currentTerm)) {
           setTerm(firstScheduledTerm);
           setWeek(initialWeek(now, firstScheduledTerm, result.schedules));
@@ -153,6 +153,8 @@ export function TeacherWeekSchedule({ id, teacherId, sourceName, name, college }
         <p role="status">正在读取教师课表…</p>
       ) : data.schedules.length === 0 ? (
         <p>{sourceName ? "课程目录已收录此姓名，暂无可显示的上课时间。" : "暂无已核对到这位老师的公开排课。"}</p>
+      ) : termMeetings.length === 0 ? (
+        <p>{historical ? "该历史学期暂无公开排课。" : "本学期暂无公开排课，可切换学期查看其他记录。"}</p>
       ) : (
         <WeekScheduleBoard
           id={`${id}-board`}
