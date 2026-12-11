@@ -49,30 +49,23 @@ async function mockSearch(page: Page, teachers: (typeof accounting)[], historica
   await page.goto("/teachers?q=" + encodeURIComponent(accounting.displayName));
 }
 
-test("the archived spring schedule has the source year and no current dates", async ({ page }) => {
+test("only the published semester appears even when an older API returns spring history", async ({ page }) => {
   await mockSearch(page, [accounting], true);
   const schedule = page.getByRole("region", { name: "一周课表", exact: true });
-  const term = schedule.getByRole("combobox", { name: "学期" });
-  await expect(term).toHaveValue("fall");
-  await expect(term.getByRole("option", { name: /2026–2027 学年第二学期/ })).toHaveCount(0);
-  await term.selectOption("spring");
-  await expect(schedule.getByRole("combobox", { name: "教学周" })).toHaveValue("4");
-  await expect(schedule.getByText("历史课表 · 2025–2026 学年第二学期", { exact: true }).first()).toBeVisible();
-  await expect(schedule.getByRole("table").getByText("今天")).toHaveCount(0);
-  await expect(schedule.getByText(/\d+\/\d+ 至 \d+\/\d+/)).toHaveCount(0);
-  await schedule.getByRole("button", { name: /上学年的记录的教学班/ }).click();
-  await expect(page.getByRole("dialog")).toContainText("历史课表 · 2025–2026 学年第二学期");
+  await expect(schedule.getByText("2026–2027 学年第一学期", { exact: true })).toBeVisible();
+  await expect(schedule.getByRole("combobox", { name: "学期" })).toHaveCount(0);
+  await expect(schedule.getByText(/2025–2026|历史课表/)).toHaveCount(0);
+  await schedule.getByRole("combobox", { name: "教学周" }).selectOption("6");
+  await expect(schedule.getByRole("table")).toContainText("证券投资");
+  await expect(schedule.getByRole("table")).not.toContainText("上学年的记录");
 });
 
-test("an archive-only result starts in the current academic term", async ({ page }) => {
+test("an archive-only name stays searchable without exposing a timetable", async ({ page }) => {
   await mockSearch(page, [], true);
   const schedule = page.getByRole("region", { name: "一周排课记录", exact: true });
-  const term = schedule.getByRole("combobox", { name: "学期" });
-  await expect(term).toHaveValue("fall");
-  await expect(schedule.getByText("本学期暂无公开排课，可切换学期查看其他记录。")).toBeVisible();
+  await expect(schedule.getByText("课程目录已收录此姓名，暂无本学期公开排课。")).toBeVisible();
+  await expect(schedule.getByRole("combobox", { name: "学期" })).toHaveCount(0);
   await expect(schedule.getByRole("table")).toHaveCount(0);
-  await term.selectOption("spring");
-  await expect(schedule.getByRole("table")).toContainText("上学年的记录");
 });
 
 test("single search result shows the shared grid and filters meetings by exact teaching week", async ({ page }) => {

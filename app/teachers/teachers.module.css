@@ -160,6 +160,7 @@
 .scheduleHeader { align-items: center; display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; }
 .teacherSchedule .scheduleHeader h4 { font: 600 16px/1.5 var(--journal-body, system-ui, sans-serif); margin: 0; }
 .scheduleFilters { display: flex; flex-wrap: wrap; gap: 8px 12px; min-width: 0; }
+.scheduleTerm { align-self: center; color: var(--dufe-muted); font-size: 13px; }
 .scheduleFilters label { align-items: center; color: var(--dufe-muted); display: flex; flex-wrap: wrap; font-size: 13px; gap: 6px; min-width: 0; }
 .scheduleFilters select { background: var(--dufe-paper-raised); border: 1px solid var(--dufe-line); color: var(--dufe-ink); font: inherit; max-width: 100%; min-height: 44px; padding: 4px; }
 

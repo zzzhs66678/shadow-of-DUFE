@@ -25,18 +25,12 @@ type TimetableData = {
   schedules: TimetableMeeting[];
 };
 
-const terms: Term[] = ["fall", "spring"];
+const terms = (["fall", "spring"] as const).filter((term) => !catalogTeachingTerms[term].historical);
 const weekOptions = Array.from({ length: teachingWeekCount }, (_, index) => index + 1);
 const campusWeekday = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Shanghai", weekday: "short" });
 const calendarDate = new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", month: "numeric", day: "numeric" });
 const dayMs = 86_400_000;
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-function initialWeek(now: Date, term: Term, schedules: TimetableMeeting[]) {
-  if (!catalogTeachingTerms[term].historical) return Math.max(1, schoolWeek(now, term).week);
-  const weeks = schedules.filter((meeting) => meeting.term === term).flatMap((meeting) => meeting.weeks);
-  return weekOptions.find((week) => weeks.includes(week)) ?? 1;
-}
 
 export function TeacherWeekSchedule({ id, teacherId, sourceName, name, college }: TimetableTarget & {
   id: string;
@@ -47,8 +41,7 @@ export function TeacherWeekSchedule({ id, teacherId, sourceName, name, college }
   const currentTerm = !catalogTeachingTerms.spring.historical && schoolWeek(now, "spring").state !== "before" ? "spring" : "fall";
   const [term, setTerm] = useState<Term>(currentTerm);
   const termWeek = schoolWeek(now, term);
-  const historical = catalogTeachingTerms[term].historical;
-  const [week, setWeek] = useState(() => initialWeek(now, currentTerm, []));
+  const [week, setWeek] = useState(() => Math.max(1, termWeek.week));
   const [data, setData] = useState<TimetableData | null>(null);
   const [failed, setFailed] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -78,12 +71,13 @@ export function TeacherWeekSchedule({ id, teacherId, sourceName, name, college }
         if (result.teacherId !== teacherId || result.sourceName !== sourceName) {
           throw new Error("teacher_schedule_mismatch");
         }
-        const firstScheduledTerm = result.schedules.find((meeting) => !catalogTeachingTerms[meeting.term].historical)?.term;
-        if (firstScheduledTerm && !result.schedules.some((meeting) => meeting.term === currentTerm)) {
+        const schedules = result.schedules.filter((meeting) => terms.includes(meeting.term));
+        const firstScheduledTerm = schedules[0]?.term;
+        if (firstScheduledTerm && !schedules.some((meeting) => meeting.term === currentTerm)) {
           setTerm(firstScheduledTerm);
-          setWeek(initialWeek(now, firstScheduledTerm, result.schedules));
+          setWeek(Math.max(1, schoolWeek(now, firstScheduledTerm).week));
         }
-        setData(result);
+        setData({ ...result, schedules });
       } catch {
         if (!controller.signal.aborted) setFailed(true);
       }
@@ -95,7 +89,7 @@ export function TeacherWeekSchedule({ id, teacherId, sourceName, name, college }
 
   const weekStart = Date.parse(teachingTerms[term].start) + (week - 1) * 7 * dayMs;
   const weekDateRange = `${calendarDate.format(weekStart)} 至 ${calendarDate.format(weekStart + 6 * dayMs)}`;
-  const activeThisWeek = !historical && termWeek.state === "active" && termWeek.week === week;
+  const activeThisWeek = termWeek.state === "active" && termWeek.week === week;
   const termMeetings = data?.schedules.filter((meeting) => meeting.term === term) ?? [];
   const scheduledWeeks = new Set(termMeetings.flatMap((meeting) => meeting.weeks));
   const weekMeetings = termMeetings.filter((meeting) => scheduleOccursInWeek(meeting, week));
@@ -119,19 +113,19 @@ export function TeacherWeekSchedule({ id, teacherId, sourceName, name, college }
       <header className={styles.scheduleHeader}>
         <div>
           <h4 id={`${id}-title`}>{sourceName ? "一周排课记录" : "一周课表"}</h4>
-          {Boolean(data?.schedules.length) && <p className={styles.scheduleDates}>{historical ? catalogTeachingTerms[term].label : weekDateRange}</p>}
+          {Boolean(data?.schedules.length) && <p className={styles.scheduleDates}>{weekDateRange}</p>}
           {lessons.length > 0 && <p className={styles.scheduleDates}>点课程查看上课班级</p>}
         </div>
         {Boolean(data?.schedules.length) && <div className={styles.scheduleFilters}>
-          <label>学期
+          {terms.length > 1 ? <label>学期
             <select value={term} onChange={(event) => {
               const season = event.target.value as Term;
               setTerm(season);
-              setWeek(initialWeek(now, season, data?.schedules ?? []));
+              setWeek(Math.max(1, schoolWeek(now, season).week));
             }}>
               {terms.map((season) => <option key={season} value={season}>{catalogTeachingTerms[season].label}</option>)}
             </select>
-          </label>
+          </label> : <span className={styles.scheduleTerm}>{catalogTeachingTerms[term].label}</span>}
           <div className={styles.weekNavigation} role="group" aria-label="切换教学周">
             <button type="button" aria-label="上一教学周" disabled={week === 1} onClick={() => setWeek(week - 1)}>‹</button>
             <select aria-label="教学周" value={week} onChange={(event) => setWeek(Number(event.target.value))}>
@@ -152,9 +146,9 @@ export function TeacherWeekSchedule({ id, teacherId, sourceName, name, college }
       ) : !data ? (
         <p role="status">正在读取教师课表…</p>
       ) : data.schedules.length === 0 ? (
-        <p>{sourceName ? "课程目录已收录此姓名，暂无可显示的上课时间。" : "暂无已核对到这位老师的公开排课。"}</p>
+        <p>{sourceName ? "课程目录已收录此姓名，暂无本学期公开排课。" : "暂无已核对到这位老师的公开排课。"}</p>
       ) : termMeetings.length === 0 ? (
-        <p>{historical ? "该历史学期暂无公开排课。" : "本学期暂无公开排课，可切换学期查看其他记录。"}</p>
+        <p>所选学期暂无公开排课。</p>
       ) : (
         <WeekScheduleBoard
           id={`${id}-board`}
@@ -189,7 +183,6 @@ export function TeacherWeekSchedule({ id, teacherId, sourceName, name, college }
             <form method="dialog"><button type="submit" autoFocus>关闭</button></form>
           </header>
           <dl>
-            {historical && <><dt>排课来源</dt><dd>{catalogTeachingTerms[term].label}</dd></>}
             <dt>上课班级</dt><dd><strong>{selectedMeeting.classNames?.trim() || "班级未标注"}</strong></dd>
             <dt>课号 / 课序</dt><dd>{[selectedMeeting.courseId, selectedMeeting.sectionLabel].filter(Boolean).join(" · ") || "未标注"}</dd>
             <dt>任课教师</dt><dd>{name}（{college ?? "学院待核对"}）</dd>

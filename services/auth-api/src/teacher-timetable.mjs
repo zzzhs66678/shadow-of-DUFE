@@ -159,11 +159,11 @@ export function createTeacherTimetableStore(pool, catalogStore, { now = Date.now
         const teacher = teachers.get(teacherId.toLowerCase());
         if (!teacher?.visible) return null;
         const { id, name, college, schedules } = teacher;
-        return { teacherId: id, name, college, schedules, periods };
+        return { teacherId: id, name, college, schedules: schedules.filter((meeting) => !meeting.historical), periods };
       }
       const record = source.get(nameKey(sourceName));
       if (!record) return null;
-      return { sourceName: record.key, name: record.name, schedules: record.schedules, periods };
+      return { sourceName: record.key, name: record.name, schedules: record.schedules.filter((meeting) => !meeting.historical), periods };
     },
   };
 }
