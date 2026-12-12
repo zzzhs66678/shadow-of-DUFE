@@ -99,6 +99,7 @@ for (const width of [390, 1280]) {
     await expect(page.locator(".today-page")).toBeVisible();
     expect(state.paths(page)).toContain(`/api/catalog/releases/${original.courses.version}/core`);
     expect(state.paths(page).some(path => path.endsWith("/full"))).toBe(false);
+    expect(state.paths(page).some(path => path.endsWith("/materials"))).toBe(false);
     state.publish();
     const oldCard = await openLibrary(page, changedCourseId);
     await expect(oldCard).toHaveCount(1);

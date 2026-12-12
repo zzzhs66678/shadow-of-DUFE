@@ -35,6 +35,31 @@ const baselines = {
 const clone = value => structuredClone(value);
 const courseRows = title => exportCatalogRows('courses', baselines.courses).map(row => ({ ...row, 课程名称: title }));
 
+test('only one public head query runs per burst, including expiry and recovery', async () => {
+  let count = 0, clock = 0, fail = false;
+  const pool = { async query() {
+    count++;
+    if (fail) throw new Error('unavailable');
+    return { rowCount: 2, rows: ['courses', 'materials'].map(kind => ({ kind, revision: count, version: 'a'.repeat(64) })) };
+  } };
+  const store = createCatalogStore(pool, { now: () => clock });
+  const burst = () => Promise.all(Array.from({ length: 100 }, () => store.getCatalogCurrent()));
+  const first = await burst();
+  assert.ok(first.every(head => head.courses.revision === 1));
+  await burst();
+  assert.equal(count, 1);
+  clock += 10_000;
+  assert.equal((await burst())[0].courses.revision, 2);
+  assert.equal(count, 2);
+  clock += 10_000;
+  fail = true;
+  await assert.rejects(burst(), /unavailable/);
+  assert.equal(count, 3);
+  fail = false;
+  assert.equal((await burst())[0].courses.revision, 4);
+  assert.equal(count, 4);
+});
+
 async function fixture(t) {
   const db = new PGlite(); await db.waitReady;
   t.after(() => db.close());

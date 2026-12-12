@@ -27,6 +27,30 @@ test("one manifest pins lazy full course data to the same version as its core", 
   assert.equal(paths[2], `${prefix}/full`);
 });
 
+test("transient failures retry once per shared request and allow a later recovery", async (t) => {
+  const prefix = `/api/catalog/releases/${"b".repeat(64)}`;
+  let attempts = 0;
+  t.mock.method(globalThis, "fetch", async path => {
+    if (path !== "/api/catalog/current") return Response.json({ catalogId: "recovered", materials: [] });
+    attempts++;
+    if (attempts < 3) return new Response("unavailable", { status: 503 });
+    if (attempts === 3) throw new TypeError("lost connection");
+    return Response.json({
+      courses: { fullUrl: prefix + "/full", coreUrl: prefix + "/core" },
+      materials: { url: prefix + "/materials" },
+    });
+  });
+  const loader = await import("../app/published-catalog.ts?recovery");
+  await Promise.all([
+    assert.rejects(loader.loadPublishedCourseCore(), /manifest unavailable/),
+    assert.rejects(loader.loadPublishedMaterials(), /manifest unavailable/),
+  ]);
+  assert.equal(attempts, 2);
+  assert.equal((await loader.loadPublishedCourseCore()).catalogId, "recovered");
+  await loader.loadPublishedMaterials();
+  assert.equal(attempts, 4);
+});
+
 test("an older installation without the catalog API keeps its static lazy data path", async (t) => {
   const paths = [];
   t.mock.method(globalThis, "fetch", async path => {

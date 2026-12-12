@@ -7,22 +7,33 @@ function safeLocation(value: unknown, suffix: string): value is string {
   return typeof value === "string" && new RegExp(`^/api/catalog/releases/[0-9a-f]{64}/${suffix}$`).test(value);
 }
 
-// One manifest per open page pins both course projections to one publication.
-// Older installations still return 404 and use their bundled static catalog.
-async function manifest(): Promise<PublishedCatalog | null> {
-  manifestRequest ??= fetch("/api/catalog/current", {
-    cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(5_000),
-  }).then(async response => {
-    if (response.status === 404) return null;
-    if (!response.ok) throw new Error("catalog manifest unavailable");
-    const value = await response.json() as PublishedCatalog;
-    if (!safeLocation(value.courses?.coreUrl, "core") ||
-        !safeLocation(value.courses?.fullUrl, "full") ||
-        !safeLocation(value.materials?.url, "materials") ||
-        value.courses.coreUrl.split("/")[4] !== value.courses.fullUrl.split("/")[4]) {
-      throw new Error("catalog manifest invalid");
-    }
-    return value;
+async function fetchManifest(): Promise<PublishedCatalog | null> {
+  const request = (timeout: number) => fetch("/api/catalog/current", {
+    cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(timeout),
+  });
+  let response = await request(3_000).catch(() => null);
+  // One retry for transient transport failures, with jitter for group arrivals.
+  if (!response || [502, 503, 504].includes(response.status)) {
+    await new Promise(resolve => setTimeout(resolve, 100 + Math.random() * 200));
+    response = await request(2_500);
+  }
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error("catalog manifest unavailable");
+  const value = await response.json() as PublishedCatalog;
+  if (!safeLocation(value.courses?.coreUrl, "core") ||
+      !safeLocation(value.courses?.fullUrl, "full") ||
+      !safeLocation(value.materials?.url, "materials") ||
+      value.courses.coreUrl.split("/")[4] !== value.courses.fullUrl.split("/")[4]) {
+    throw new Error("catalog manifest invalid");
+  }
+  return value;
+}
+
+// Pin successful manifests for this page. A failed request must not poison later attempts.
+function manifest(): Promise<PublishedCatalog | null> {
+  manifestRequest ??= fetchManifest().catch(error => {
+    manifestRequest = null;
+    throw error;
   });
   return manifestRequest;
 }

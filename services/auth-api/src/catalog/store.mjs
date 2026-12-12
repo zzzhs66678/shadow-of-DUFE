@@ -22,6 +22,13 @@ export function createCatalogStore(pool, { baselineLoader = loadBundledCatalogBa
   const snapshotRequests = new Map();
   const publicFiles = new Map();
   let pointerCache = null;
+  let pointerRequest = null;
+
+  function invalidatePointer() {
+    pointerCache = null;
+    // A read started before this commit must not repopulate the old head.
+    pointerRequest = null;
+  }
 
   async function baseline(kind) {
     const meta = baselineMetadata.get(kind);
@@ -159,9 +166,16 @@ export function createCatalogStore(pool, { baselineLoader = loadBundledCatalogBa
   const methods = {
     async getCatalogCurrent() {
       if (pointerCache && pointerCache.expires > now()) return pointerCache.value;
-      const value = await current(pool);
-      pointerCache = { value, expires: now() + 10_000 };
-      return value;
+      if (pointerRequest) return pointerRequest;
+      const request = current(pool);
+      pointerRequest = request;
+      try {
+        const value = await request;
+        if (pointerRequest === request) pointerCache = { value, expires: now() + 10_000 };
+        return value;
+      } finally {
+        if (pointerRequest === request) pointerRequest = null;
+      }
     },
     async getCatalogPublicSnapshot(version, format) {
       const kind = format === 'materials' ? 'materials' : 'courses';
@@ -289,7 +303,7 @@ export function createCatalogStore(pool, { baselineLoader = loadBundledCatalogBa
           await client.query('UPDATE catalog_drafts SET publication_id = $2 WHERE id = $1', [row.id, event.id]);
           return { current: await current(client, state), publication: event };
         });
-        pointerCache = null;
+        invalidatePointer();
         try { await removeCatalogFiles(uploadDir, promoted, 'staged'); }
         catch { console.error('Catalog file staging cleanup failed'); }
         return result;
@@ -326,7 +340,7 @@ export function createCatalogStore(pool, { baselineLoader = loadBundledCatalogBa
         const event = await appendPublication(client, input, { kind, version: targetVersion, state, action: 'rollback', sourceName: '历史版本回退', reason: input.reason });
         return { current: await current(client, state), publication: event };
       });
-      pointerCache = null;
+      invalidatePointer();
       return result;
     },
     async stageCatalogFile(input, receive) {
