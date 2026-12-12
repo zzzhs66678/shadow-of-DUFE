@@ -2209,6 +2209,17 @@ body {
   font: 700 14px/1.2 var(--journal-display);
 }
 
+/* The production gateway adds the floating assistant outside the app shell. */
+body:has(.creators-backdrop) #campus-assistant-launcher {
+  display: none;
+}
+
+@media (min-width: 761px) {
+  body:has(#campus-assistant-launcher) .hub-footer {
+    padding-right: max(120px, calc((100vw - var(--ui-page-max)) / 2));
+  }
+}
+
 .creators-backdrop {
   align-items: center;
   backdrop-filter: blur(12px);
@@ -2354,9 +2365,15 @@ body {
   .campus-time-corridor {
     min-height: 500px;
   }
+}
 
+@media (max-width: 1100px) {
   .hub-footer {
     grid-template-columns: auto 1fr;
+  }
+
+  .backstage-ticket {
+    justify-self: start;
   }
 
   .footer-links,
@@ -2488,10 +2505,6 @@ body {
     display: grid;
     grid-template-columns: 1fr;
     padding-bottom: 110px;
-  }
-
-  .backstage-ticket {
-    justify-self: start;
   }
 }
 
