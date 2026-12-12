@@ -534,7 +534,8 @@ test("the daily workspace stays functional while campus photographs live in My",
   assert.match(component, /return <CampusAlbum \/>/);
   assert.match(campusAlbumSource, /loading="lazy"/);
   assert.doesNotMatch(campusAlbumSource, /setInterval|requestAnimationFrame\(.*step|fetch\(/);
-  assert.match(component, /dufesh-creators\.webp/);
+  assert.match(component, /backstage-night\.jpg/);
+  assert.match(component, /className="creators-signature">zzz<\/span>/);
   assert.match(component, /function CampusAlmanac/);
   assert.match(component, /function CreatorsCorner/);
   assert.match(homeSource, /CampusTimeMark/);

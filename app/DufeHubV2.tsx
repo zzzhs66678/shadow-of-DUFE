@@ -846,28 +846,7 @@ function CreatorsCorner({
   open: boolean;
   onClose: () => void;
 }) {
-  const closeRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const previous = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    closeRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-      if (event.key === "Tab") {
-        event.preventDefault();
-        closeRef.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-      previous?.focus();
-    };
-  }, [open, onClose]);
+  const dialogRef = useModalFocus<HTMLElement>(open, onClose);
 
   if (!open) return null;
 
@@ -879,32 +858,33 @@ function CreatorsCorner({
       }}
     >
       <section
+        ref={dialogRef}
         className="creators-darkroom"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="creators-title"
+        aria-label="幕后 · 一段对白"
       >
         <button
-          ref={closeRef}
           className="creators-close"
           onClick={onClose}
-          aria-label="关闭创作者合影"
+          aria-label="关闭幕后"
         >
-          关闭 ×
+          <span aria-hidden="true">×</span>
         </button>
-        <figure>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/images/dufesh-creators.webp"
-            alt="东财之影的三位创作者在船上合影"
-            width="900"
-            height="1200"
-            decoding="async"
-          />
-        </figure>
-        <div>
-          <span>幕后</span>
-          <h2 id="creators-title">课余，我们仨在做这个网站。</h2>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          className="creators-window"
+          src="/images/backstage-night.jpg"
+          alt="夜班车上，女孩托着脸望向窗外"
+          width="1254"
+          height="1254"
+        />
+        <div className="creators-dialogue">
+          <p>“言之有理。<span>那首叫《青春无悔》的是谁唱的？”</span></p>
+          <p>“老狼和叶蓓，高晓松的词曲。”</p>
+          <p>“唱给我听一听好吗？”</p>
+          <p>“嗯，现在车上有些人在休息，不太好吧，我把歌词给你看，呶，在这儿。”</p>
+          <span className="creators-signature">zzz</span>
         </div>
       </section>
     </div>
@@ -2235,10 +2215,9 @@ function HubApp({ data: initialData }: { data: SiteData }) {
           className="backstage-ticket"
           onClick={() => setCreatorsOpen(true)}
           aria-haspopup="dialog"
-          aria-label="打开创作者合影"
         >
           <span>幕后</span>
-          <b>谁在捣鼓这个网站？</b>
+          <b>一段对白</b>
         </button>
       </footer>
 

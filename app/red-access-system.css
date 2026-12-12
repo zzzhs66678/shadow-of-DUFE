@@ -2211,82 +2211,112 @@ body {
 
 .creators-backdrop {
   align-items: center;
-  background: rgba(10, 11, 10, 0.78);
+  backdrop-filter: blur(12px);
+  background: rgb(4 8 15 / 86%);
   display: flex;
   inset: 0;
   justify-content: center;
-  padding: 24px;
+  padding: 24px 4vw;
   position: fixed;
   z-index: 300;
 }
 
 .creators-darkroom {
-  background: #171816;
-  color: #fff;
+  background: #0e121b;
+  border-radius: 14px;
+  box-shadow: 0 24px 96px rgb(0 0 0 / 44%);
+  color: #f8efdf;
   display: grid;
-  gap: clamp(30px, 5vw, 72px);
-  grid-template-columns: minmax(280px, 0.72fr) minmax(300px, 0.8fr);
-  max-height: calc(100vh - 48px);
-  max-width: 940px;
+  grid-template-columns: 50% 1fr;
+  max-height: calc(100dvh - 48px);
+  max-width: min(1140px, 172dvh);
   overflow: auto;
-  padding: clamp(26px, 4vw, 54px);
+  overscroll-behavior: contain;
   position: relative;
+  scrollbar-width: thin;
   width: 100%;
 }
 
-.creators-darkroom figure {
-  margin: 0;
-}
-
-.creators-darkroom figure img {
-  border-radius: 50% 50% 8px 8px / 20% 20% 8px 8px;
-  display: block;
-  height: min(64vh, 620px);
+.creators-window {
+  align-self: stretch;
+  grid-area: 1 / 1;
+  height: 100%;
+  mask-image: linear-gradient(90deg, black 69%, transparent);
+  max-width: none;
+  min-height: 0;
   object-fit: cover;
-  object-position: 50% 45%;
-  width: 100%;
+  object-position: 60% 35%;
+  width: 106%;
 }
 
-.creators-darkroom figure figcaption {
-  color: rgba(255, 255, 255, 0.58);
-  font: 10px/1.5 var(--journal-data);
-  margin-top: 11px;
-}
-
-.creators-darkroom > div {
+.creators-dialogue {
   align-self: center;
+  font: 400 clamp(16px, min(1.66vw, 3.1dvh), 21px)/1.95 "Noto Serif SC", var(--journal-display);
+  grid-area: 1 / 2;
+  letter-spacing: 0.045em;
+  padding: 64px 10% 48px 5%;
+  position: relative;
 }
 
-.creators-darkroom > div span,
-.creators-darkroom > div small {
-  color: #ee6a62;
-  font: 700 10px/1.4 var(--journal-data);
-  letter-spacing: 0.08em;
+.creators-dialogue p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-indent: -1em;
+  text-wrap: balance;
+  word-break: keep-all;
 }
 
-.creators-darkroom h2 {
-  font: 800 clamp(34px, 5vw, 58px)/1.03 var(--journal-display);
-  letter-spacing: -0.065em;
-  margin: 22px 0;
+.creators-dialogue p + p {
+  margin-top: 1.1em;
 }
 
-.creators-darkroom p {
-  color: rgba(255, 255, 255, 0.72);
-  font-size: 14px;
-  line-height: 1.85;
-  margin-bottom: 28px;
+.creators-dialogue p span {
+  display: inline-block;
+  max-width: 100%;
+  text-indent: 0;
+}
+
+.creators-dialogue p:nth-child(even) {
+  color: #e5b995;
+}
+
+.creators-signature {
+  color: #f1c49e;
+  display: block;
+  font: 400 1.65em/1.3 "Segoe Script", "Snell Roundhand", "Bradley Hand", cursive;
+  letter-spacing: 0.04em;
+  margin: 1em 6% 0 auto;
+  transform: rotate(-8deg);
+  width: fit-content;
 }
 
 .creators-close {
-  background: transparent;
+  align-self: start;
+  background: rgb(14 18 27 / 44%);
   border: 0;
-  color: rgba(255, 255, 255, 0.78);
-  min-height: 44px;
+  border-radius: 50%;
+  color: rgb(255 255 255 / 75%);
+  display: grid;
+  font: 300 26px/1 Arial, sans-serif;
+  grid-area: 1 / 1 / -1 / -1;
+  height: 44px;
+  justify-self: end;
+  margin: 12px;
   padding: 0;
-  position: absolute;
-  right: 26px;
+  place-items: center;
+  position: sticky;
   top: 12px;
+  width: 44px;
   z-index: 2;
+}
+
+.creators-close:hover {
+  background: rgb(255 255 255 / 10%);
+  color: #fff;
+}
+
+.hub-v2 .creators-close:focus-visible {
+  outline: 2px solid #f1c49e;
 }
 
 @supports (animation-timeline: view()) {
@@ -2463,25 +2493,83 @@ body {
   .backstage-ticket {
     justify-self: start;
   }
+}
 
+@media (max-width: 760px) and (orientation: portrait), (max-width: 560px) {
   .creators-backdrop {
-    align-items: end;
-    padding: 0;
+    padding: 12px;
   }
 
   .creators-darkroom {
-    gap: 24px;
     grid-template-columns: 1fr;
-    max-height: 94vh;
-    padding: 52px 20px 28px;
+    grid-template-rows: auto auto;
+    max-height: calc(100dvh - 24px);
+    max-width: 480px;
   }
 
-  .creators-darkroom figure img {
-    height: min(48vh, 500px);
+  .creators-window {
+    height: min(92vw, 42dvh, 450px);
+    mask-image: linear-gradient(black 62%, transparent);
+    object-position: 50% 30%;
+    width: 100%;
   }
 
-  .creators-darkroom h2 {
-    font-size: 36px;
+  .creators-dialogue {
+    font-size: clamp(15px, 4.25vw, 19px);
+    grid-area: 2 / 1;
+    letter-spacing: 0.03em;
+    line-height: 1.85;
+    margin-top: -2em;
+    padding: 0 7% 28px 10%;
+  }
+
+  .creators-dialogue p + p {
+    margin-top: 0.85em;
+  }
+
+  .creators-signature {
+    margin-top: 0.7em;
+  }
+
+  .creators-close {
+    margin: 6px;
+    top: 6px;
+  }
+}
+
+@media (min-width: 561px) and (max-height: 540px) {
+  .creators-backdrop {
+    padding: 8px 2vw;
+  }
+
+  .creators-darkroom {
+    grid-template-columns: 44% 1fr;
+    max-height: calc(100dvh - 16px);
+    max-width: 198dvh;
+  }
+
+  .creators-window {
+    height: min(45vw, 90dvh);
+    min-height: 100%;
+  }
+
+  .creators-dialogue {
+    font-size: clamp(15px, 3.9dvh, 18px);
+    line-height: 1.65;
+    padding: 38px 7% 16px;
+  }
+
+  .creators-dialogue p + p {
+    margin-top: 0.65em;
+  }
+
+  .creators-signature {
+    margin-top: 0.5em;
+  }
+
+  .creators-close {
+    margin: 2px;
+    top: 2px;
   }
 }
 
