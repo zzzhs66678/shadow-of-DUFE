@@ -862,7 +862,7 @@ function CreatorsCorner({
         className="creators-darkroom"
         role="dialog"
         aria-modal="true"
-        aria-label="幕后 · 一段对白"
+        aria-label="幕后"
       >
         <button
           className="creators-close"
@@ -2216,8 +2216,7 @@ function HubApp({ data: initialData }: { data: SiteData }) {
           onClick={() => setCreatorsOpen(true)}
           aria-haspopup="dialog"
         >
-          <span>幕后</span>
-          <b>一段对白</b>
+          幕后
         </button>
       </footer>
 

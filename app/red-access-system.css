@@ -2186,27 +2186,17 @@ body {
   align-self: center;
   background: var(--journal-red);
   border: 0;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%);
   color: #fff;
-  display: grid;
-  gap: 6px;
-  min-height: 72px;
-  padding: 14px 24px 14px 18px;
-  text-align: left;
+  font: 700 16px/1.3 var(--journal-display);
+  letter-spacing: 0.12em;
+  min-height: 54px;
+  padding: 14px 24px 14px 26px;
   transition: transform 180ms ease;
 }
 
 .backstage-ticket:hover {
   transform: translateY(-2px) rotate(-1deg);
-}
-
-.backstage-ticket span {
-  font: 700 9px/1 var(--journal-data);
-  letter-spacing: 0.08em;
-}
-
-.backstage-ticket b {
-  font: 700 14px/1.2 var(--journal-display);
 }
 
 /* The production gateway adds the floating assistant outside the app shell. */
