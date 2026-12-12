@@ -665,19 +665,73 @@ function mutationId() {
   return `sync-${crypto.randomUUID()}`;
 }
 
-async function readCloudSnapshot(signal?: AbortSignal) {
+export function matchesPersonalSyncBase(state: PersonalSyncState, base: PersonalSyncState) {
+  return equal(normalizeState(state), base);
+}
+
+// Local edits keep their short debounce, even when the tab is backgrounded.
+// Passive reads only run in visible tabs and never overlap an in-flight sync.
+export function schedulePersonalSync(
+  signal: AbortSignal,
+  pendingEdit: boolean,
+  sync: () => Promise<void>,
+  onFailure: () => void,
+) {
+  let timer: number | undefined;
+  let running = false;
+  let failures = 0;
+  let earliestRefresh = Date.now() + 10_000;
+  const idleDelay = () => 60_000 + Math.random() * 15_000;
+  const schedule = (delay: number) => {
+    window.clearTimeout(timer);
+    if (signal.aborted || (document.hidden && !pendingEdit)) return;
+    timer = window.setTimeout(run, delay);
+  };
+  async function run() {
+    if (signal.aborted || running || (document.hidden && !pendingEdit)) return;
+    running = true;
+    pendingEdit = false;
+    try {
+      await sync();
+      if (signal.aborted) return;
+      failures = 0;
+      earliestRefresh = Date.now() + 10_000;
+      schedule(idleDelay());
+    } catch {
+      if (signal.aborted) return;
+      onFailure();
+      const retry = Math.min(300_000, 15_000 * 2 ** failures++ + Math.random() * 5_000);
+      earliestRefresh = Date.now() + retry;
+      schedule(retry);
+    } finally {
+      running = false;
+    }
+  }
+  const resume = () => {
+    if (running || pendingEdit) return;
+    schedule(Math.max(250, earliestRefresh - Date.now()));
+  };
+  signal.addEventListener("abort", () => window.clearTimeout(timer), { once: true });
+  document.addEventListener("visibilitychange", resume, { signal });
+  window.addEventListener("online", resume, { signal });
+  schedule(pendingEdit ? 1_500 : idleDelay());
+}
+
+async function readCloudSnapshot(userId: string, signal?: AbortSignal) {
   const response = await fetch("/api/auth/sync", {
     credentials: "same-origin",
     cache: "no-store",
+    headers: { "X-Account-Owner": userId },
     signal,
   });
-  if (response.status === 401) return null;
+  if (response.status === 401 || response.status === 409) return null;
   if (!response.ok) throw new Error("cloud_sync_read_failed");
   const snapshot = (await response.json()) as CloudSnapshot;
   return { ...snapshot, state: normalizeState(snapshot.state) };
 }
 
 async function writeCloudSnapshot(
+  userId: string,
   baseRevision: number,
   state: PersonalSyncState,
   signal?: AbortSignal,
@@ -685,7 +739,7 @@ async function writeCloudSnapshot(
   const response = await fetch("/api/auth/sync", {
     method: "PUT",
     credentials: "same-origin",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-Account-Owner": userId },
     body: JSON.stringify({
       mutationId: mutationId(),
       baseRevision,
@@ -698,7 +752,10 @@ async function writeCloudSnapshot(
   if (response.status !== 200 && response.status !== 409) {
     throw new Error("cloud_sync_write_failed");
   }
-  const snapshot = (await response.json()) as CloudSnapshot;
+  const snapshot = (await response.json()) as CloudSnapshot & { error?: string };
+  // A changed account is not a revision conflict. Never merge or retry it.
+  if (response.status === 409 && snapshot.error === "account_changed") return null;
+  if (response.status === 409 && !snapshot.conflict) throw new Error("cloud_sync_write_failed");
   return { ...snapshot, state: normalizeState(snapshot.state) };
 }
 
@@ -731,7 +788,7 @@ export async function synchronizePersonalState({
   signal?: AbortSignal;
 }): Promise<PersonalSyncResult | null> {
   const local = normalizeState(localState);
-  let remote = await readCloudSnapshot(signal);
+  let remote = await readCloudSnapshot(userId, signal);
   if (!remote) return null;
 
   // A missing cache is not a user deletion. A retained synchronization base
@@ -757,6 +814,7 @@ export async function synchronizePersonalState({
       };
     }
     const written = await writeCloudSnapshot(
+      userId,
       remote.revision,
       merged,
       signal,
@@ -766,11 +824,13 @@ export async function synchronizePersonalState({
       remote = written;
       const retriedState = mergeInitialPersonalState(local, remote.state);
       const retry = await writeCloudSnapshot(
+        userId,
         remote.revision,
         retriedState,
         signal,
       );
-      if (!retry || retry.conflict) {
+      if (!retry) return null;
+      if (retry.conflict) {
         throw new Error("cloud_sync_raced_twice");
       }
       return {
@@ -783,6 +843,15 @@ export async function synchronizePersonalState({
       state: written.state,
       metadata: metadata(userId, written),
       status: "uploaded",
+    };
+  }
+
+  // An idle tab must never write back a stale copy after another device edits.
+  if (equal(local, priorMetadata.baseState)) {
+    return {
+      state: remote.state,
+      metadata: metadata(userId, remote),
+      status: equal(local, remote.state) ? "unchanged" : "downloaded",
     };
   }
 
@@ -807,6 +876,7 @@ export async function synchronizePersonalState({
   }
 
   const written = await writeCloudSnapshot(
+    userId,
     remote.revision,
     merged.state,
     signal,
@@ -833,11 +903,13 @@ export async function synchronizePersonalState({
     };
   }
   const retry = await writeCloudSnapshot(
+    userId,
     written.revision,
     retryMerge.state,
     signal,
   );
-  if (!retry || retry.conflict) throw new Error("cloud_sync_raced_twice");
+  if (!retry) return null;
+  if (retry.conflict) throw new Error("cloud_sync_raced_twice");
   return {
     state: retry.state,
     metadata: metadata(userId, retry),

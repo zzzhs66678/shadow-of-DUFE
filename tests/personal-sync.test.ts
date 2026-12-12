@@ -4,11 +4,13 @@ import {
   clearPersonalSyncMetadata,
   loadPersonalSyncMetadata,
   loadPersonalSyncRecoveryMetadata,
+  matchesPersonalSyncBase,
   mergeBootstrapPersonalState,
   mergeInitialPersonalState,
   mergePersonalStateThreeWay,
   normalizeAcademicTrainingPlan,
   savePersonalSyncMetadata,
+  schedulePersonalSync,
   synchronizePersonalState,
   type PersonalSyncMetadata,
   type PersonalSyncState,
@@ -279,6 +281,110 @@ function syncMetadata(userId: string): PersonalSyncMetadata {
     syncedAt: "2026-08-07T00:00:00.000Z",
   };
 }
+
+test("edits debounce even in hidden tabs, passive sync waits for visibility and backs off", async (context) => {
+  context.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  context.mock.method(Math, "random", () => 0);
+  const page = Object.assign(new EventTarget(), { hidden: false });
+  const browser = Object.assign(new EventTarget(), { setTimeout, clearTimeout });
+  Object.assign(globalThis, { document: page, window: browser });
+  context.after(() => {
+    Reflect.deleteProperty(globalThis, "document");
+    Reflect.deleteProperty(globalThis, "window");
+  });
+  const tick = async (ms: number) => {
+    context.mock.timers.tick(ms);
+    await Promise.resolve();
+  };
+  const hide = (hidden: boolean) => {
+    page.hidden = hidden;
+    page.dispatchEvent(new Event("visibilitychange"));
+  };
+  const controller = new AbortController();
+  let calls = 0, failures = 0;
+  schedulePersonalSync(controller.signal, false, async () => {
+    calls++;
+    if (calls === 2 || calls === 3) throw new Error("busy");
+  }, () => { failures++; });
+
+  await tick(59_999);
+  assert.equal(calls, 0);
+  await tick(1);
+  assert.equal(calls, 1);
+  hide(true);
+  await tick(300_000);
+  assert.equal(calls, 1);
+  hide(false);
+  browser.dispatchEvent(new Event("online"));
+  await tick(250);
+  assert.equal(calls, 2);
+  assert.equal(failures, 1);
+  hide(true);
+  hide(false);
+  await tick(14_999);
+  assert.equal(calls, 2);
+  await tick(1);
+  assert.equal(calls, 3);
+  await tick(29_999);
+  assert.equal(calls, 3);
+  await tick(1);
+  assert.equal(calls, 4);
+  controller.abort();
+  hide(true);
+  const edit = new AbortController();
+  schedulePersonalSync(edit.signal, true, async () => { calls++; }, () => assert.fail());
+  await tick(1_499);
+  assert.equal(calls, 4);
+  await tick(1);
+  assert.equal(calls, 5);
+  edit.abort();
+  hide(false);
+  await tick(300_000);
+  assert.equal(calls, 5);
+});
+
+test("an untouched tab downloads another device's edits without a PUT", async context => {
+  const prior = syncMetadata("user-a");
+  const local = state();
+  const remote = { ...state(), preferredTerm: "spring" };
+  assert.ok(matchesPersonalSyncBase(local, prior.baseState));
+  context.mock.method(globalThis, "fetch", async (_url: unknown, options: RequestInit = {}) => {
+    assert.equal(new Headers(options.headers).get("X-Account-Owner"), "user-a");
+    assert.equal(options.method ?? "GET", "GET");
+    return Response.json({ revision: 4, state: remote });
+  });
+  const result = await synchronizePersonalState({
+    userId: "user-a", localState: local, priorMetadata: prior,
+  });
+  assert.equal(result?.status, "downloaded");
+  assert.deepEqual(result?.state, remote);
+  assert.equal(result && matchesPersonalSyncBase(local, result.metadata.baseState), false);
+});
+
+test("session changes stop sync on the read, initial write or conflict retry", async context => {
+  const prior = syncMetadata("user-a");
+  const local = { ...state(), skipped: true };
+  let accountChangeAt = 1;
+  const methods: string[] = [];
+  context.mock.method(globalThis, "fetch", async (_url: unknown, options: RequestInit = {}) => {
+    assert.equal(new Headers(options.headers).get("X-Account-Owner"), "user-a");
+    methods.push(options.method ?? "GET");
+    if (methods.length === accountChangeAt) {
+      return Response.json({ error: "account_changed" }, { status: 409 });
+    }
+    return options.method === "PUT"
+      ? Response.json({ revision: 4, state: state(), conflict: true }, { status: 409 })
+      : Response.json({ revision: 3, state: state() });
+  });
+  for (accountChangeAt = 1; accountChangeAt <= 3; accountChangeAt++) {
+    methods.length = 0;
+    const result = await synchronizePersonalState({
+      userId: "user-a", localState: local, priorMetadata: prior,
+    });
+    assert.equal(result, null);
+    assert.deepEqual(methods, ["GET", "PUT", "PUT"].slice(0, accountChangeAt));
+  }
+});
 
 test("sync metadata is isolated by user and account cleanup is scoped", () => {
   const storage = memoryStorage();

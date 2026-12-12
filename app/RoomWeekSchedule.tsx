@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties, type ReactNode } from "react";
+import { occupiesRoomBlock } from "./room-occupancy";
 import styles from "./room-week-schedule.module.css";
 
 export type WeekScheduleLesson = {
@@ -11,6 +12,7 @@ export type WeekScheduleLesson = {
   /** Monday is 1; Sunday is 7, matching the course catalogue. */
   weekday: number;
   block: number;
+  periods?: readonly number[];
   timeText: string;
   sectionText?: string;
 };
@@ -198,7 +200,7 @@ export function WeekScheduleBoard({
               {visibleWeekdays.map(({ label, weekday }) => {
                 const cellLessons = sortedLessons.filter(
                   (lesson) =>
-                    lesson.weekday === weekday && lesson.block === period.block,
+                    lesson.weekday === weekday && occupiesRoomBlock(lesson, period.block),
                 );
                 return (
                   <div
@@ -212,7 +214,9 @@ export function WeekScheduleBoard({
                         <article className={styles.lesson} key={lesson.id}>
                           {onLesson ? <button
                             type="button"
-                            id={`${lessonIdPrefix}-${lesson.id}`}
+                            id={lesson.block === period.block
+                              ? `${lessonIdPrefix}-${lesson.id}`
+                              : `${lessonIdPrefix}-block-${period.block}-${lesson.id}`}
                             className={styles.lessonLink}
                             aria-haspopup="dialog"
                             aria-label={[`查看${lesson.title || "这门课"}的教学班`, lesson.teacher, lesson.sectionText].filter(Boolean).join("，")}

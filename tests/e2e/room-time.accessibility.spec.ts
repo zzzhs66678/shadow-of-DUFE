@@ -17,14 +17,15 @@ test.beforeEach(async ({ page }) => {
       { block: 3, label: "第三大节", short: "5–7节", time: "13:00–15:25" },
       { block: 4, label: "第四大节", short: "8–10节", time: "18:15–20:40" },
     ],
-    buildings: ["测试楼"], colleges: [], majors: [], quality: { roomScheduleRows: 3 },
+    buildings: ["测试楼"], colleges: [], majors: [], quality: { roomScheduleRows: 6 },
     courseTitles: [["morning", "上午课程"], ["afternoon", "下午课程"]],
-    dictionaries: { teachers: ["测试教师"], timeTexts: ["1-18周"], venues: ["测试楼"], rooms: ["101", "102", "103"] },
+    dictionaries: { teachers: ["测试教师"], timeTexts: ["1-18周", "7周 星期四 第2-4节"], venues: ["测试楼"], rooms: ["101", "102", "103"] },
     schedules: [
       ["morning-101", 0, 0, 0, 4, 1, [6], 0, 0, 0],
       ["afternoon-102", 0, 1, 0, 4, 3, [6], 0, 0, 1],
       ["afternoon-103", 0, 1, 0, 4, 3, [6], 0, 0, 2],
       ["other-week-102", 0, 0, 0, 4, 2, [7], 0, 0, 1],
+      ["cross-101", 0, 0, 0, 4, 1, [7], 1, 0, 0],
       ["other-day-103", 0, 0, 0, 5, 1, [6], 0, 0, 2],
     ],
   } as const;
@@ -34,12 +35,32 @@ test.beforeEach(async ({ page }) => {
     courses: core.courseTitles.map(([id, title]) => ({ id, title, college: "", category: "", property: "", credits: "", textbook: "", publisher: "", author: "", terms: ["fall"], teachers: [] })),
     schedules: core.schedules.map(([id, , courseIndex, teacherIndex, weekday, block, weeks, timeIndex, buildingIndex, roomIndex]) => ({
       id, term: "fall", courseId: core.courseTitles[courseIndex][0], title: core.courseTitles[courseIndex][1],
-      teacher: core.dictionaries.teachers[teacherIndex], weekday, block, weeks, periods: block === 1 ? [1, 2] : block === 2 ? [3, 4] : id === "afternoon-103" ? [6, 7] : [5, 6, 7],
+      teacher: core.dictionaries.teachers[teacherIndex], weekday, block, weeks,
+      periods: id === "cross-101" ? [2, 3, 4] : block === 1 ? [1, 2] : block === 2 ? [3, 4] : id === "afternoon-103" ? [6, 7] : [5, 6, 7],
       timeText: core.dictionaries.timeTexts[timeIndex], building: core.dictionaries.venues[buildingIndex], room: core.dictionaries.rooms[roomIndex], classNames: "",
     })),
   }}));
   await page.goto("/?view=rooms");
   await expect(page.locator(".floor-rooms-v5 button")).toHaveCount(3);
+});
+
+test("the room list and weekly board agree on the second half of a spanning meeting", async ({ page }) => {
+  const filter = page.getByRole("region", { name: "查询时间", exact: true });
+  await filter.locator("summary").click();
+  await filter.getByLabel("日期", { exact: true }).fill("2026-10-15");
+  await filter.getByRole("button", { name: "09:55", exact: true }).click();
+  await expect(page.locator(".building-tabs b")).toHaveText("1");
+  await expect(page.locator(".floor-selector small")).toHaveText("1");
+  await expect(page.locator(".floor-rooms-v5 .free strong")).toHaveText("103");
+  await page.getByRole("button", { name: /^101，不可用，上午课程/ }).click();
+  const board = page.locator("#room-week-schedule");
+  await expect(board).toContainText("1 条课程安排");
+  await expect(board.getByRole("cell", { name: /^周四1–2节，1 条课程/ })).toContainText("第2-4节");
+  await expect(board.getByRole("cell", { name: /^周四3–4节，1 条课程/ })).toContainText("第2-4节");
+  await board.locator("#room-lesson-block-2-cross-101").click();
+  await expect.poll(() => new URL(page.url()).searchParams.get("meeting")).toBe("cross-101");
+  await page.goBack();
+  await expect(board.locator("#room-lesson-block-2-cross-101")).toBeFocused();
 });
 
 test("morning visitors can query afternoon before the room list and return to now", async ({ page }) => {

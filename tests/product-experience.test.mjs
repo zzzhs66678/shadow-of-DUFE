@@ -311,7 +311,7 @@ test("today page keeps the one-glance command deck", () => {
   assert.match(productStyles, /\.agenda-glance/);
 });
 
-test("the daily workspace defers non-critical materials until idle or demand", () => {
+test("the daily workspace loads materials only on demand", () => {
   const shellStart = component.indexOf("export function DufeHubV2");
   const hubStart = component.indexOf("function HubApp");
   const homeStart = component.indexOf("function HomePage");
@@ -325,8 +325,7 @@ test("the daily workspace defers non-critical materials until idle or demand", (
   assert.match(hubSource, /fullDataRequired/);
   assert.match(hubSource, /view === "catalog" \|\| view === "schedule" \|\| view === "rooms"/);
   assert.match(hubSource, /materialsRequestRef/);
-  assert.match(hubSource, /requestIdleCallback/);
-  assert.match(hubSource, /setTimeout\(\(\) => void loadMaterials\(\), 1200\)/);
+  assert.doesNotMatch(hubSource, /requestIdleCallback|setTimeout\(\(\) => void loadMaterials\(\)/);
   assert.match(hubSource, /commandOpen \|\| selectedCourse/);
   assert.match(hubSource, /loadPublishedMaterials<MaterialManifest>\(\)/);
   assert.match(component, /资料清单没有加载成功。关闭课程后重新打开即可再试。/);
@@ -713,7 +712,7 @@ test("room finder keeps the overview and removes the redundant advanced panel", 
   assert.doesNotMatch(component, /RoomDuration|room-tools|room-intents|room-recommendations|roomQuery|targetBlocks/);
   assert.doesNotMatch(component, /连续空闲 · 教室号|连续两大节|直到我的下节课/);
   assert.doesNotMatch(component, /离你更近，也空得更久/);
-  assert.match(component, /item\.block === block &&/);
+  assert.match(component, /roomBlockUse\(schedules\.filter/);
   assert.match(component, /roomIsAvailable/);
   assert.match(component, /availableUntil/);
   assert.match(component, /favoriteRooms/);

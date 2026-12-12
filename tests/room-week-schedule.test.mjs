@@ -5,6 +5,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
+import * as occupancy from "../app/room-occupancy.ts";
 
 // Load the real TSX without installing a second component-test runtime.
 const require = createRequire(import.meta.url);
@@ -16,7 +17,7 @@ const componentModule = { exports: {} };
 new Function("require", "module", "exports", compiled)(
   (name) => name.endsWith(".css")
     ? { __esModule: true, default: new Proxy({}, { get: (_, key) => key }) }
-    : require(name),
+    : name === "./room-occupancy" ? occupancy : require(name),
   componentModule,
   componentModule.exports,
 );
@@ -79,6 +80,20 @@ for (const selectedWeekday of [6, 7]) {
 
 test("a selected empty Sunday and an occupied Saturday both remain", () => {
   assert.deepEqual(headers(render({ selectedWeekday: 7, lessons: [lesson(6)] })), [...workdays, "周六", "周日"]);
+});
+
+test("one cross-block meeting occupies both cells and keeps distinct focus targets", () => {
+  const html = render({
+    lessons: [lesson(1, { periods: [2, 3, 4], timeText: "第2-4节" })],
+    onLesson() {},
+  });
+  assert.match(html, /1 条课程安排/);
+  assert.match(html, /周一1-2节，1 条课程/);
+  assert.match(html, /周一3-4节，1 条课程/);
+  assert.equal((html.match(/第2-4节/g) ?? []).length, 2);
+  assert.deepEqual([...html.matchAll(/id="(room-lesson-[^"]+)"/g)].map((match) => match[1]), [
+    "room-lesson-meeting-1", "room-lesson-block-2-meeting-1",
+  ]);
 });
 
 test("same-title meetings stay distinct and all full titles, teachers and times render", () => {

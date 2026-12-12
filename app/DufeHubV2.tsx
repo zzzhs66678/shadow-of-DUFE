@@ -28,14 +28,17 @@ import {
 import {
   clearPersonalSyncMetadata,
   loadPersonalSyncMetadata,
+  matchesPersonalSyncBase,
   mergeBootstrapPersonalState,
   mergeInitialPersonalState,
   mergePersonalStateThreeWay,
   savePersonalSyncMetadata,
+  schedulePersonalSync,
   synchronizePersonalState,
   normalizeAcademicTrainingPlan,
   type AcademicSnapshot,
   type AcademicTrainingPlan,
+  type PersonalSyncMetadata,
   type PersonalSyncState,
 } from "./personal-sync";
 import { FormField } from "./FormField";
@@ -71,6 +74,7 @@ import { CompetitionsGateway } from "./competitions/CompetitionsGateway";
 import { WallEntry, WallOriginRestore } from "./community/WallEntry";
 import roomFilterStyles from "./room-time-filter.module.css";
 import { groupRoomsByFloor, roomFloor } from "./room-floors";
+import { indexRoomSchedules, roomBlockUse } from "./room-occupancy";
 import RoomWeekSchedule from "./RoomWeekSchedule";
 import { scheduleOccursInWeek, schoolWeek, type Term } from "./teaching-week";
 import {
@@ -1002,10 +1006,14 @@ function HubApp({ data: initialData }: { data: SiteData }) {
   const savedRef = useRef(saved);
   const termRef = useRef(term);
   const syncQueueRef = useRef<Promise<void>>(Promise.resolve());
+  // A different tab can advance localStorage before this tab has seen its data.
+  // Merge against the snapshot actually applied to this workspace.
+  const syncBaseRef = useRef<PersonalSyncMetadata | null>(null);
   const personalSyncEpoch = useRef(0);
   const personalSyncControllers = useRef(new Set<AbortController>());
   const invalidatePersonalRequests = useCallback(() => {
     personalSyncEpoch.current += 1;
+    syncBaseRef.current = null;
     personalSyncControllers.current.forEach((controller) => controller.abort());
     personalSyncControllers.current.clear();
   }, []);
@@ -1068,18 +1076,6 @@ function HubApp({ data: initialData }: { data: SiteData }) {
     materialsRequestRef.current = request;
     return request;
   }, []);
-
-  useEffect(() => {
-    if (typeof window.requestIdleCallback === "function") {
-      const handle = window.requestIdleCallback(
-        () => void loadMaterials(),
-        { timeout: 3500 },
-      );
-      return () => window.cancelIdleCallback(handle);
-    }
-    const timer = window.setTimeout(() => void loadMaterials(), 1200);
-    return () => window.clearTimeout(timer);
-  }, [loadMaterials]);
 
   useEffect(() => {
     if (commandOpen || selectedCourse) {
@@ -1379,7 +1375,9 @@ function HubApp({ data: initialData }: { data: SiteData }) {
           ? mergePersonalStateThreeWay(localAtStart, liveState, result.state)
           : { state: mergeBootstrapPersonalState(liveState, result.state), conflicts: [] };
         const pendingConflicts = [...result.metadata.pendingConflicts, ...restored.conflicts];
-        savePersonalSyncMetadata({ ...result.metadata, pendingConflicts });
+        const syncBase = { ...result.metadata, pendingConflicts };
+        savePersonalSyncMetadata(syncBase);
+        syncBaseRef.current = syncBase;
         setCloudSyncedAt(result.metadata.syncedAt);
         setCloudSyncStatus(pendingConflicts.length ? "conflict" : "synced");
         if (!pendingConflicts.length) {
@@ -1421,15 +1419,16 @@ function HubApp({ data: initialData }: { data: SiteData }) {
 
   useEffect(() => {
     if (!hydrated || !cloudSyncReady || !cloudUserId) return;
-    const metadata = loadPersonalSyncMetadata(cloudUserId);
-    if (metadata?.pendingConflicts.length) return;
+    const metadata = syncBaseRef.current;
+    if (metadata?.userId !== cloudUserId || metadata.pendingConflicts.length) return;
+    const pendingEdit = !matchesPersonalSyncBase(toPersonalSyncState(saved, term), metadata.baseState);
     const controller = new AbortController();
     const epoch = personalSyncEpoch.current;
     const isCurrent = () => !controller.signal.aborted && personalSyncEpoch.current === epoch;
     const controllers = personalSyncControllers.current;
     controllers.add(controller);
 
-    const timer = window.setTimeout(() => {
+    schedulePersonalSync(controller.signal, pendingEdit, () => {
       const localAtStart = toPersonalSyncState(
         savedRef.current,
         termRef.current,
@@ -1438,21 +1437,34 @@ function HubApp({ data: initialData }: { data: SiteData }) {
         .catch(() => undefined)
         .then(async () => {
           if (!isCurrent()) return;
-          setCloudSyncStatus("syncing");
+          if (pendingEdit) setCloudSyncStatus("syncing");
           const result = await synchronizePersonalState({
             userId: cloudUserId,
             localState: localAtStart,
-            priorMetadata: loadPersonalSyncMetadata(cloudUserId),
+            priorMetadata: syncBaseRef.current,
             signal: controller.signal,
           });
-          if (!result || !isCurrent()) return;
-          savePersonalSyncMetadata(result.metadata);
+          if (!isCurrent()) return;
+          if (!result) {
+            controller.abort();
+            setCloudSyncReady(false);
+            setCloudSyncStatus("offline");
+            return;
+          }
+          if (result.status !== "unchanged" || result.metadata.revision !== syncBaseRef.current?.revision) {
+            savePersonalSyncMetadata(result.metadata);
+          }
+          syncBaseRef.current = result.metadata;
           setCloudSyncedAt(result.metadata.syncedAt);
           setCloudSyncStatus(
             result.status === "conflict" ? "conflict" : "synced",
           );
+          if (result.status === "conflict") {
+            controller.abort();
+            return;
+          }
           if (
-            result.status !== "conflict" &&
+            result.status !== "unchanged" &&
             JSON.stringify(
               toPersonalSyncState(savedRef.current, termRef.current),
             ) === JSON.stringify(localAtStart)
@@ -1460,16 +1472,13 @@ function HubApp({ data: initialData }: { data: SiteData }) {
             setSaved(fromPersonalSyncState(result.state));
             setTerm(result.state.preferredTerm);
           }
-        })
-        .catch(() => {
-          if (!isCurrent()) return;
-          setCloudSyncStatus("offline");
-          console.warn("个人数据暂未同步，将在下次修改后重试。");
         });
-    }, 1_500);
+      return syncQueueRef.current;
+    }, () => {
+      if (isCurrent()) setCloudSyncStatus("offline");
+    });
 
     return () => {
-      window.clearTimeout(timer);
       controller.abort();
       controllers.delete(controller);
     };
@@ -2165,12 +2174,11 @@ function HubApp({ data: initialData }: { data: SiteData }) {
           }}
           onResolveSyncConflict={(choice) => {
             if (!cloudUserId) return;
-            const metadata = loadPersonalSyncMetadata(cloudUserId);
-            if (!metadata?.pendingConflicts.length) return;
-            savePersonalSyncMetadata({
-              ...metadata,
-              pendingConflicts: [],
-            });
+            const metadata = syncBaseRef.current;
+            if (metadata?.userId !== cloudUserId || !metadata.pendingConflicts.length) return;
+            const resolved = { ...metadata, pendingConflicts: [] };
+            savePersonalSyncMetadata(resolved);
+            syncBaseRef.current = resolved;
             if (choice === "cloud") {
               setSaved(fromPersonalSyncState(metadata.baseState));
               setTerm(metadata.baseState.preferredTerm);
@@ -5757,82 +5765,37 @@ function RoomsPage({
   const roomDatePickerRef = useRef<HTMLDetailsElement>(null);
   const selectedDate = new Date(`${date}T12:00:00`);
   const weekday = selectedDate.getDay() || 7;
-  const selectedWeek = schoolWeek(selectedDate, term);
+  const selectedWeek = validEventDate(date) ? schoolWeek(selectedDate, term) : { state: "invalid" as const };
   const activeThisWeek = (item: Schedule) =>
     selectedWeek.state === "active" &&
     scheduleOccursInWeek(item, selectedWeek.week);
-  const roomSchedules = data.schedules.filter(
-    (item) =>
-      item.term === term && data.buildings.includes(item.building) && item.room,
+  const { schedulesByRoom, roomsByBuilding } = useMemo(
+    () => indexRoomSchedules(data.schedules, data.buildings, term),
+    [data.schedules, data.buildings, term],
   );
-  const schedulesByRoom = new Map<string, Schedule[]>();
-  const roomsByBuilding = new Map<string, string[]>();
-  for (const item of roomSchedules) {
-    const key = `${item.building}|${item.room}`;
-    const schedules = schedulesByRoom.get(key) ?? [];
-    schedules.push(item);
-    schedulesByRoom.set(key, schedules);
-    const rooms = roomsByBuilding.get(item.building) ?? [];
-    if (!rooms.includes(item.room)) rooms.push(item.room);
-    roomsByBuilding.set(item.building, rooms);
+  const rooms = roomsByBuilding.get(building) ?? [];
+  const uses = new Map<string, ReturnType<typeof roomBlockUse<Schedule>>>();
+  if (selectedWeek.state === "active") {
+    for (const [key, schedules] of schedulesByRoom) {
+      uses.set(key, roomBlockUse(schedules.filter((item) => item.weekday === weekday && activeThisWeek(item)), block));
+    }
   }
-  for (const rooms of roomsByBuilding.values()) {
-    rooms.sort((a, b) => a.localeCompare(b, "zh-CN", { numeric: true }));
-  }
-  const buildingSchedules = roomSchedules.filter(
-    (item) => item.building === building,
-  );
-  const rooms = [...new Set(buildingSchedules.map((item) => item.room))].sort(
-    (a, b) => a.localeCompare(b, "zh-CN", { numeric: true }),
-  );
 
   function roomKey(buildingName: string, room: string) {
     return `${buildingName}|${room}`;
   }
 
-  function conflictFor(buildingName: string, room: string) {
-    return (schedulesByRoom.get(roomKey(buildingName, room)) ?? [])
-      .filter(
-        (item) =>
-          item.weekday === weekday &&
-          item.block === block &&
-          activeThisWeek(item),
-      )
-      .sort((a, b) => a.block - b.block)[0];
-  }
-
   function roomIsAvailable(buildingName: string, room: string) {
-    return selectedWeek.state === "active" && !conflictFor(buildingName, room);
-  }
-
-  function roomNextUse(buildingName: string, room: string) {
-    return (schedulesByRoom.get(roomKey(buildingName, room)) ?? [])
-      .filter(
-        (item) =>
-          item.weekday === weekday &&
-          item.block > block &&
-          activeThisWeek(item),
-      )
-      .sort((a, b) => a.block - b.block || activityStart(a) - activityStart(b))[0];
+    const use = uses.get(roomKey(buildingName, room));
+    return Boolean(use && !use.lesson);
   }
 
   function availableUntil(buildingName: string, room: string) {
-    const next = roomNextUse(buildingName, room);
-    return next
-      ? `下节课 ${activityTimes(next)[0]}`
-      : "";
+    const next = uses.get(roomKey(buildingName, room))?.nextPeriod;
+    if (!next) return "";
+    return next > 10 ? `下节课 第${next}节` : `下节课 ${activityTimes({ block, periods: [next] })[0]}`;
   }
 
-  const occupied = new Map(
-    rooms
-      .map((room) => [room, conflictFor(building, room)] as const)
-      .filter(
-        (entry): entry is readonly [string, Schedule] => Boolean(entry[1]),
-      ),
-  );
-  const unavailableRooms = new Set(
-    rooms.filter((room) => !roomIsAvailable(building, room)),
-  );
   const sortedFloors = groupRoomsByFloor(rooms);
   const defaultFloor =
     sortedFloors.find(([floor]) => floor === "1")?.[0] ??
@@ -6033,10 +5996,10 @@ function RoomsPage({
             <div className="floor-rooms-v5">
               {activeFloorRooms.length ? (
                 activeFloorRooms.map((room, index) => {
-                  const lesson = occupied.get(room);
-                  const available = !unavailableRooms.has(room);
                   const key = roomKey(building, room);
-                  const roomNote = available ? availableUntil(building, room) : selectedWeek.state !== "active" ? "暂无该日期课表" : lesson?.title || "有课";
+                  const available = roomIsAvailable(building, room);
+                  const use = uses.get(key);
+                  const roomNote = available ? availableUntil(building, room) : use ? use.lesson?.title || "有课" : "暂无该日期课表";
                   return (
                     <button
                       key={room}
@@ -6196,8 +6159,14 @@ function MePage({
       const payload = await response.json() as { error?: string; challengeId: string; retryAfter: number };
       if (generation !== securityFlowGeneration.current) return;
       if (!response.ok) {
-        setCredentialFeedback(response.status === 429 ? "请求太频繁，请稍后再试。" :
-          payload.error === "invalid_registration_email" ? "请输入有效邮箱。" : "注册邮件暂时不可用，请稍后再试。");
+        if (response.status === 429) {
+          const retry = Number(response.headers.get("Retry-After"));
+          const seconds = Number.isInteger(retry) && retry > 0 && retry <= 300 ? retry : 60;
+          setRegistrationSeconds(seconds);
+          setCredentialFeedback(`暂时无法申请验证码，请等 ${seconds} 秒后再试。已有验证码仍可在有效期内使用。`);
+        } else {
+          setCredentialFeedback(payload.error === "invalid_registration_email" ? "请输入有效邮箱。" : "注册邮件暂时不可用，请稍后再试。");
+        }
         return;
       }
       setRegistrationChallengeId(payload.challengeId);
@@ -6924,7 +6893,8 @@ function MePage({
                         placeholder="6 位数字" />
                       <button type="button" disabled={Boolean(accountBusy) || registrationSeconds > 0 || !credentialForm.email}
                         onClick={() => void requestRegistrationCode()}>
-                        {registrationSeconds > 0 ? `${registrationSeconds} 秒后可重发` : "发送验证码"}
+                        {accountBusy === "credential-code" ? "正在申请…" :
+                          registrationSeconds > 0 ? `${registrationSeconds} 秒后可重发` : "发送验证码"}
                       </button>
                     </FormField>
                   )}
