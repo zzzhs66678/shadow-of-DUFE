@@ -2,6 +2,7 @@ import { clientAddress, forwardedOrigin, secureRequest } from "./request-securit
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { createRegistrationCode, registrationDigest, REGISTRATION_POLICY } from "./registration-security.mjs";
+import { createWorkQueue } from "./work-queue.mjs";
 import {
   clearSecureCookie,
   parseCookies,
@@ -219,6 +220,11 @@ export function createAuthServer({
   });
 
   const policy = config.registrationPolicy ?? REGISTRATION_POLICY;
+  // Wait before creating a challenge or reserving a database lease. The
+  // database still enforces all budgets across instances and mail purposes.
+  const queueMail = createWorkQueue({
+    concurrency: policy.mailConcurrency, maxWaiting: 48, maxWaitMs: 20_000,
+  });
   const registrationCookie = config.registrationCookie ?? "__Host-dufesh_registration";
 
   async function authLimit(request, identifier, stage) {
@@ -725,23 +731,31 @@ export function createAuthServer({
         if (!(await authLimit(request, email, "registrationSend"))) {
           response.setHeader("Retry-After", "60"); sendJson(response, 429, { error: "credential_rate_limit_exceeded" }); return;
         }
-        const previous = parseCookies(request.headers.cookie).get(registrationCookie);
-        const browserToken = isOpaqueToken(previous) ? previous : createOpaqueToken();
-        const id = randomUUID();
-        const code = createRegistrationCode();
-        const created = await store.createRegistrationChallenge({ id, email,
-          emailDigest: tokenDigest(`mail:${email}`, config.tokenPepper),
-          browserHash: tokenDigest(browserToken, config.registrationKey),
-          codeHash: registrationDigest({ challengeId: id, email, code }, config.registrationKey), policy });
-        if (!created) {
-          response.setHeader("Retry-After", "60"); sendJson(response, 429, { error: "credential_rate_limit_exceeded" }); return;
-        }
-        // Return the same response before SMTP for both occupied and free emails.
-        // Never issue a credential for an existing account through this flow.
-        if (created.shouldSend) void deliverSecurityMail("sendRegistrationCode", { to: email, code, expiresAt: created.expiresAt }, created.sendId, id);
-        else void store.finishSecurityMail({ sendId: created.sendId, delivered: false }).catch(() => console.error("Security mail state update failed"));
-        sendJson(response, 202, { ok: true, challengeId: id, expiresIn: policy.ttlSeconds, retryAfter: policy.cooldownSeconds },
-          [serializeSecureCookie(registrationCookie, browserToken, policy.ttlSeconds)]);
+        const limited = () => {
+          response.setHeader("Retry-After", "60");
+          sendJson(response, 429, { error: "credential_rate_limit_exceeded" });
+        };
+        await queueMail(async () => {
+          if (response.destroyed) return;
+          const previous = parseCookies(request.headers.cookie).get(registrationCookie);
+          const browserToken = isOpaqueToken(previous) ? previous : createOpaqueToken();
+          const id = randomUUID();
+          const code = createRegistrationCode();
+          const created = await store.createRegistrationChallenge({ id, email,
+            emailDigest: tokenDigest(`mail:${email}`, config.tokenPepper),
+            browserHash: tokenDigest(browserToken, config.registrationKey),
+            codeHash: registrationDigest({ challengeId: id, email, code }, config.registrationKey), policy });
+          if (!created) return limited();
+          // Respond before SMTP, but keep this slot until the send is finalized.
+          sendJson(response, 202, { ok: true, challengeId: id, expiresIn: policy.ttlSeconds, retryAfter: policy.cooldownSeconds },
+            [serializeSecureCookie(registrationCookie, browserToken, policy.ttlSeconds)]);
+          if (created.shouldSend) {
+            await deliverSecurityMail("sendRegistrationCode", { to: email, code, expiresAt: created.expiresAt }, created.sendId, id);
+          } else {
+            await store.finishSecurityMail({ sendId: created.sendId, delivered: false })
+              .catch(() => console.error("Security mail state update failed"));
+          }
+        }, limited);
         return;
       }
 
@@ -1033,55 +1047,44 @@ export function createAuthServer({
             (principal.lockedUntil && new Date(principal.lockedUntil).getTime() > Date.now()) || !passwordMatches) {
           sendJson(response, 401, { error: "invalid_credentials" }); return;
         }
-        const verificationToken = createOpaqueToken();
-        const verificationExpiresAt = new Date(
-          Date.now() +
-            (config.emailVerificationTtlSeconds ?? 86_400) * 1_000,
-        );
-        const tokenHash = tokenDigest(verificationToken, config.tokenPepper);
-        let reservation;
-        if (config.emailVerificationMode === "smtp") {
-          reservation = await reserveDelivery(session.email);
-          if (!reservation) { sendJson(response, 429, { error: "email_verification_rate_limit_exceeded" }); return; }
-        }
-        const created = await store.createEmailVerification({ userId: session.userId, sessionId: session.id,
-          tokenHash, expiresAt: verificationExpiresAt, expectedPasswordHash: principal.passwordHash,
-          normalizedEmail: normalizeEmail(session.email) });
-        if (!created) {
-          if (reservation) await store.finishSecurityMail({ sendId: reservation, delivered: false });
-          sendJson(response, 409, { error: "email_verification_unavailable" }); return;
-        }
-        let delivered = config.emailVerificationMode === "response";
-        if (config.emailVerificationMode === "smtp") {
-          if (!mailDelivery) {
-            sendJson(response, 503, {
-              error: "email_verification_delivery_unavailable",
-            });
-            return;
-          }
+        const smtp = config.emailVerificationMode === "smtp";
+        const limited = () => {
+          response.setHeader("Retry-After", "60");
+          sendJson(response, 429, { error: "email_verification_rate_limit_exceeded" });
+        };
+        const issueVerification = async () => {
+          if (response.destroyed) return;
+          const reservation = smtp ? await reserveDelivery(session.email) : null;
+          if (smtp && !reservation) return limited();
+          const verificationToken = createOpaqueToken();
+          const expiresIn = config.emailVerificationTtlSeconds ?? 86_400;
+          const expiresAt = new Date(Date.now() + expiresIn * 1000);
+          const tokenHash = tokenDigest(verificationToken, config.tokenPepper);
+          let created;
           try {
-            delivered = await deliverSecurityMail("sendEmailVerification", {
-              to: session.email,
-              token: verificationToken,
-              expiresAt: verificationExpiresAt,
-            }, reservation);
-          } catch {
-            sendJson(response, 503, {
-              error: "email_verification_delivery_failed",
+            created = await store.createEmailVerification({
+              userId: session.userId, sessionId: session.id, tokenHash, expiresAt,
+              expectedPasswordHash: principal.passwordHash, normalizedEmail: normalizeEmail(session.email),
             });
-            return;
+          } finally {
+            if (!created && reservation) await store.finishSecurityMail({ sendId: reservation, delivered: false });
           }
-        }
-        if (!(await store.finishEmailVerificationDelivery({ tokenHash, delivered })) || !delivered) {
-          sendJson(response, 503, { error: "email_verification_delivery_failed" }); return;
-        }
-        sendJson(response, 202, {
-          ok: true,
-          expiresIn: config.emailVerificationTtlSeconds ?? 86_400,
-          ...(config.emailVerificationMode === "response"
-            ? { debugToken: verificationToken }
-            : {}),
-        });
+          if (!created) {
+            sendJson(response, 409, { error: "email_verification_unavailable" }); return;
+          }
+          const delivered = smtp
+            ? await deliverSecurityMail("sendEmailVerification", { to: session.email, token: verificationToken, expiresAt }, reservation)
+            : config.emailVerificationMode === "response";
+          if (!(await store.finishEmailVerificationDelivery({ tokenHash, delivered })) || !delivered) {
+            sendJson(response, 503, { error: "email_verification_delivery_failed" }); return;
+          }
+          sendJson(response, 202, {
+            ok: true, expiresIn,
+            ...(config.emailVerificationMode === "response" ? { debugToken: verificationToken } : {}),
+          });
+        };
+        if (smtp) await queueMail(issueVerification, limited);
+        else await issueVerification();
         return;
       }
 
@@ -1190,21 +1193,23 @@ export function createAuthServer({
           void (async () => {
             const target = identifier ? await store.getCredentialPrincipal(identifier) : null;
             if (target?.status !== "active" || target.emailVerified !== true || !validEmail(target.email) || !mailDelivery) return;
-            const reservation = await reserveDelivery(target.email);
-            if (!reservation) return;
-            try {
-              const token = createOpaqueToken();
-              const expiresAt = new Date(Date.now() + config.passwordResetTtlSeconds * 1000);
-              const tokenHash = tokenDigest(token, config.tokenPepper);
-              const created = await store.createPasswordReset({ userId: target.id, tokenHash, expiresAt,
-                normalizedEmail: normalizeEmail(target.email), expectedPasswordHash: target.passwordHash });
-              if (!created) { await store.finishSecurityMail({ sendId: reservation, delivered: false }); return; }
-              const delivered = await deliverSecurityMail("sendPasswordReset", { to: target.email, token, expiresAt }, reservation);
-              await store.finishPasswordResetDelivery({ tokenHash, delivered });
-            } catch {
-              await store.finishSecurityMail({ sendId: reservation, delivered: false });
-              console.error("Security password reset request failed");
-            }
+            await queueMail(async () => {
+              const reservation = await reserveDelivery(target.email);
+              if (!reservation) return;
+              try {
+                const token = createOpaqueToken();
+                const expiresAt = new Date(Date.now() + config.passwordResetTtlSeconds * 1000);
+                const tokenHash = tokenDigest(token, config.tokenPepper);
+                const created = await store.createPasswordReset({ userId: target.id, tokenHash, expiresAt,
+                  normalizedEmail: normalizeEmail(target.email), expectedPasswordHash: target.passwordHash });
+                if (!created) { await store.finishSecurityMail({ sendId: reservation, delivered: false }); return; }
+                const delivered = await deliverSecurityMail("sendPasswordReset", { to: target.email, token, expiresAt }, reservation);
+                await store.finishPasswordResetDelivery({ tokenHash, delivered });
+              } catch {
+                await store.finishSecurityMail({ sendId: reservation, delivered: false });
+                console.error("Security password reset request failed");
+              }
+            }, () => console.error("Security mail queue busy"));
           })().catch(() => console.error("Security password reset request failed"));
           return;
         }
@@ -1325,6 +1330,13 @@ export function createAuthServer({
         const session = await resolveSession(request, store, config);
         if (!session) {
           sendJson(response, 401, { error: "authentication_required" });
+          return;
+        }
+
+        // Older clients omit this guard. Never use the header to select a user.
+        const expectedOwner = request.headers["x-account-owner"];
+        if (expectedOwner !== undefined && expectedOwner !== session.userId) {
+          sendJson(response, 409, { error: "account_changed" });
           return;
         }
 
@@ -1721,7 +1733,12 @@ export function createAuthServer({
       }
 
       sendJson(response, 404, { error: "not_found" });
-    } catch {
+    } catch (error) {
+      if (error?.code === "AUTH_PASSWORD_BUSY" && !response.headersSent) {
+        response.setHeader("Retry-After", "3");
+        sendJson(response, 503, { error: "service_unavailable" });
+        return;
+      }
       console.error("Auth API request failed");
       if (!response.headersSent) {
         sendJson(response, 503, { error: "service_unavailable" });

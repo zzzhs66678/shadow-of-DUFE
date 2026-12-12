@@ -156,6 +156,21 @@ test("password service creates Argon2id hashes and verifies without exposing pla
   assert.equal(await passwords.verify(passwordHash, "wrong-password"), false);
 });
 
+test("password hashes and verifications tolerate short overlapping bursts", async () => {
+  const service = createPasswordService();
+  const input = "Synthetic-login-burst-2026";
+  const digest = await service.hash(input);
+  const results = await Promise.all([
+    service.verify(digest, input),
+    service.hash(input),
+    service.verify(digest, input),
+    service.verify(digest, "wrong"),
+  ]);
+  assert.equal(results[0], true);
+  assert.match(results[1], /^\$argon2id\$/u);
+  assert.deepEqual(results.slice(2), [true, false]);
+});
+
 test("profile updates allow only editable fields and normalize identity values", () => {
   const valid = validateProfileUpdate({
     username: "  新名字-26 ",

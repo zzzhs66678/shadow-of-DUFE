@@ -28,7 +28,7 @@ export function createMailDelivery(
   createTransport = nodemailer.createTransport,
 ) {
   if (!config.smtp) return null;
-  const transport = createTransport({
+  const openTransport = () => createTransport({
     pool: true,
     maxConnections: 2,
     maxMessages: 1,
@@ -48,19 +48,30 @@ export function createMailDelivery(
     tls: { minVersion: "TLSv1.2", rejectUnauthorized: true },
   });
   const from = { name: "东财之影", address: config.smtp.from };
-  let active = 0;
+  // Dedicate a transport to each in-flight message. A timed-out send must
+  // neither close a sibling's pool nor leave a closed pool for the next send.
+  const idle = [openTransport()];
+  const active = new Set();
+  let closed = false;
   async function deliver(message, expiresAt) {
-    if (active >= 2 || expiresAt.getTime() <= Date.now()) throw new Error("mail delivery unavailable");
-    active += 1;
+    if (closed || active.size >= 2 || expiresAt.getTime() <= Date.now()) throw new Error("mail delivery unavailable");
+    const transport = idle.pop() ?? openTransport();
+    active.add(transport);
+    let timedOut = false;
     let timer;
     try {
       await Promise.race([transport.sendMail(message), new Promise((_, reject) => {
         timer = setTimeout(() => {
-          transport.close?.();
+          timedOut = true;
           reject(new Error("mail delivery timeout"));
         }, 30_000);
       })]);
-    } finally { clearTimeout(timer); active -= 1; }
+    } finally {
+      clearTimeout(timer);
+      active.delete(transport);
+      if (timedOut && !closed) transport.close?.();
+      else if (!closed) idle.push(transport);
+    }
   }
 
   async function send({ to, token, expiresAt, subject, purpose }) {
@@ -104,7 +115,10 @@ export function createMailDelivery(
       });
     },
     close() {
-      transport.close?.();
+      if (closed) return;
+      closed = true;
+      for (const transport of [...idle, ...active]) transport.close?.();
+      idle.length = 0;
     },
   };
 }

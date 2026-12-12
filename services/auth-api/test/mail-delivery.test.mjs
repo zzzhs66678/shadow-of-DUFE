@@ -118,3 +118,37 @@ test("registration SMTP uses a fixed template, two concurrent sends and zero req
   releases.forEach((resolve) => resolve()); await Promise.all([one, two]);
   await assert.rejects(delivery.sendRegistrationCode({ ...input, expiresAt: new Date(Date.now() - 1) }), /unavailable/u);
 });
+
+test("a timed-out SMTP send retires only its transport and the next send recovers", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const closed = [];
+  const sent = [];
+  let next = 0;
+  const sibling = Promise.withResolvers();
+  const delivery = createMailDelivery(config, () => {
+    const id = ++next;
+    return {
+      async sendMail() {
+        sent.push(id);
+        assert.ok(!closed.includes(id));
+        if (id === 1) return new Promise(() => {});
+        if (id === 2) await sibling.promise;
+      },
+      close() { closed.push(id); },
+    };
+  });
+  const input = { to: "fixture@example.com", expiresAt: new Date(Date.now() + 300_000) };
+  const first = delivery.sendRegistrationCode({ ...input, code: "123456" });
+  t.mock.timers.tick(1_000);
+  const second = delivery.sendPasswordReset({ ...input, token: "A".repeat(43) });
+  t.mock.timers.tick(29_000);
+  await assert.rejects(first, /timeout/u);
+  assert.deepEqual(closed, [1]);
+  await delivery.sendEmailVerification({ ...input, token: "B".repeat(43) });
+  sibling.resolve();
+  await second;
+  assert.deepEqual(sent, [1, 2, 3]);
+  delivery.close();
+  assert.deepEqual(closed.sort(), [1, 2, 3]);
+  await assert.rejects(delivery.sendRegistrationCode({ ...input, code: "123456" }), /unavailable/u);
+});

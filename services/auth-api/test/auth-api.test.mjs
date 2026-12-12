@@ -631,8 +631,9 @@ async function withServer(callback, options = {}) {
     wechatProvider,
     passwordService,
     avatarProcessor,
-    mailDelivery: { ...options.mailDelivery,
+    mailDelivery: {
       async sendRegistrationCode(input) { mailboxes.get(baseUrl).set(input.to,input.code); },
+      ...options.mailDelivery,
     },
     academicConnector: options.academicConnector,
   });
@@ -652,6 +653,98 @@ async function withServer(callback, options = {}) {
     );
   }
 }
+
+test("a registration burst waits for the previous send's database finalization before reserving mail", { timeout: 15_000 }, async () => {
+  const gate = Promise.withResolvers();
+  const allFinished = Promise.withResolvers();
+  let active = 0;
+  let peak = 0;
+  let created = 0;
+  let completed = 0;
+  await withServer(async ({ baseUrl, store }) => {
+    const create = store.createRegistrationChallenge;
+    store.createRegistrationChallenge = (input) => {
+      created += 1;
+      peak = Math.max(peak, ++active);
+      return create(input);
+    };
+    const finish = store.finishSecurityMail;
+    store.finishSecurityMail = async (input) => {
+      await gate.promise;
+      const result = await finish(input);
+      active -= 1;
+      if (++completed === 50) allFinished.resolve();
+      return result;
+    };
+    const request = (index) => fetch(baseUrl + "/api/auth/register/challenge", {
+      method: "POST", headers: { Origin: "https://dufesh.cn", "Content-Type": "application/json" },
+      body: JSON.stringify({ email: `burst-${index}@example.com` }), signal: AbortSignal.timeout(8000),
+    });
+    let burst;
+    try {
+      const first = await Promise.all([request(0), request(1)]);
+      for (const reply of first) {
+        assert.equal(reply.status, 202);
+        const payload = await reply.json();
+        assert.equal(payload.expiresIn, 300);
+        assert.equal(payload.retryAfter, 60);
+        assert.equal(payload.code, undefined);
+      }
+      burst = Array.from({ length: 49 }, (_, index) => request(index + 2));
+      const limited = await Promise.race(burst);
+      assert.equal(limited.status, 429);
+      assert.equal(limited.headers.get("Retry-After"), "60");
+      assert.equal(created, 2);
+    } finally {
+      gate.resolve();
+    }
+    const replies = await Promise.all(burst);
+    assert.equal(replies.filter((reply) => reply.status === 202).length, 48);
+    await allFinished.promise;
+    assert.equal(peak, 2);
+    assert.equal(active, 0);
+    assert.equal(mailboxes.get(baseUrl).size, 50);
+  });
+});
+
+test("registration, password reset and verification share the same SMTP slots", { timeout: 10_000 }, async () => {
+  const gate = Promise.withResolvers();
+  const resetDelivered = Promise.withResolvers();
+  const sent = [];
+  await withServer(async ({ baseUrl, store }) => {
+    const { cookie } = seedLegacyCredential(store);
+    const { principal } = seedLegacyCredential(store, "recovery@example.com");
+    principal.id = "recovery-fixture-user";
+    principal.emailVerified = true;
+    const request = (path, data) => fetch(baseUrl + "/api/auth/" + path, {
+      method: "POST", headers: { Cookie: cookie, Origin: "https://dufesh.cn", "Content-Type": "application/json" },
+      body: JSON.stringify(data), signal: AbortSignal.timeout(4000),
+    });
+    let verification;
+    try {
+      for (const email of ["one@example.com", "two@example.com"]) {
+        assert.equal((await request("register/challenge", { email })).status, 202);
+      }
+      const reset = await request("password/reset/request", { identifier: principal.email });
+      assert.equal(reset.status, 202);
+      assert.deepEqual(await reset.json(), { ok: true });
+      verification = request("email/verification/request", { password: "LegacyHarbor!2026" });
+      assert.deepEqual(sent, ["registration", "registration"]);
+    } finally {
+      gate.resolve();
+    }
+    assert.equal((await verification).status, 202);
+    await resetDelivered.promise;
+    assert.deepEqual(sent.slice(2).sort(), ["reset", "verification"]);
+  }, {
+    config: { passwordResetMode: "smtp", emailVerificationMode: "smtp" },
+    mailDelivery: {
+      async sendRegistrationCode() { sent.push("registration"); await gate.promise; },
+      async sendPasswordReset() { sent.push("reset"); resetDelivered.resolve(); },
+      async sendEmailVerification() { sent.push("verification"); },
+    },
+  });
+});
 
 test("SMTP reset response is independent of account lookup and redacts background failures", async () => {
   await withServer(async ({ baseUrl, store }) => {
@@ -1422,6 +1515,22 @@ test("active sessions authenticate and trusted logout revokes them", async () =>
     });
     assert.equal(logout.status, 200);
     assert.deepEqual(store.revoked, [sessionHash]);
+  });
+});
+
+test("sync rejects stale account tabs before reading or changing another snapshot", async () => {
+  await withServer(async ({ baseUrl, store }) => {
+    const { cookie, principal } = seedLegacyCredential(store);
+    const headers = { Cookie: cookie, Origin: "https://dufesh.cn", "X-Account-Owner": "previous-user" };
+    for (const method of ["GET", "PUT"]) {
+      const response = await fetch(`${baseUrl}/api/auth/sync`, { headers, method });
+      assert.equal(response.status, 409);
+      assert.deepEqual(await response.json(), { error: "account_changed" });
+    }
+    headers["X-Account-Owner"] = principal.id;
+    const current = await fetch(`${baseUrl}/api/auth/sync`, { headers });
+    assert.equal(current.status, 200);
+    assert.equal((await current.json()).revision, 0);
   });
 });
 
