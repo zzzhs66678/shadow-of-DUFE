@@ -21,3 +21,48 @@
   .header :global(.command-trigger) { width: 44px; min-width: 44px; height: 44px; padding: 10px; }
 }
 @media (max-width: 360px) { .wordmark { font-size: 22px; } .header:global(.hub-topbar) { gap: 6px; } }
+.header:global(.hub-topbar) :global(.term-switch) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 0;
+  box-sizing: border-box;
+  width: 160px;
+  height: 44px;
+  padding: 3px;
+  border-radius: 999px;
+}
+.header:global(.hub-topbar) :global(.term-switch) button,
+.header:global(.hub-topbar) :global(.term-switch) button:not(:global(.active)) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border-radius: 999px;
+  font-size: 13px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.header:global(.hub-topbar) :global(.term-switch) button:not(:global(.active)) {
+  color: var(--journal-ink, #242724);
+}
+.header:global(.hub-topbar) :global(.term-switch) button span {
+  display: inline;
+  margin: 0;
+  font: inherit;
+}
+@media (max-width: 760px) {
+  .header:global(.hub-topbar) :global(.term-switch) { width: 104px; padding: 2px; }
+  .header:global(.hub-topbar) :global(.term-switch) button span { display: none; }
+}
+@media (max-width: 410px) {
+  .header:global(.hub-topbar) { padding-inline: 10px; gap: 5px; }
+  .header :global(.hub-top-actions) { gap: 4px; }
+  .header:global(.hub-topbar) :global(.term-switch) { width: 100px; }
+}
+@media (max-width: 342px) {
+  .header:global(.hub-topbar) { padding-inline: 7px; }
+  .header:global(.hub-topbar) :global(.term-switch) { width: 94px; }
+}

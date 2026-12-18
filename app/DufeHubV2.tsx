@@ -1855,22 +1855,24 @@ function HubApp({ data: initialData }: { data: SiteData }) {
             <span>搜索全站</span>
             <kbd>⌘ K</kbd>
           </button>
-          <div className="term-switch" aria-label="切换学期">
+          <div className="term-switch" role="group" aria-label="切换学期">
             <button
               className={term === "fall" ? "active" : ""}
+              aria-pressed={term === "fall"}
+              aria-label={`${compactAcademicYear(fallAcademicSnapshot?.academicYear ?? "2026-2027")} 秋`}
               onClick={() => setTerm("fall")}
               title={
                 fallAcademicSnapshot
                   ? `${fallAcademicSnapshot.academicYear} ${fallAcademicSnapshot.termLabel}`
-                  : "上学期"
+                  : "2026–2027 学年第一学期"
               }
             >
-              {fallAcademicSnapshot
-                ? `${compactAcademicYear(fallAcademicSnapshot.academicYear)} 秋`
-                : "上学期"}
+              <span>{compactAcademicYear(fallAcademicSnapshot?.academicYear ?? "2026-2027")} </span>秋
             </button>
             <button
               className={term === "spring" ? "active" : ""}
+              aria-pressed={term === "spring"}
+              aria-label={`${compactAcademicYear(springAcademicSnapshot?.academicYear ?? "2026-2027")} 春`}
               onClick={() => setTerm("spring")}
               title={
                 springAcademicSnapshot
@@ -1878,9 +1880,7 @@ function HubApp({ data: initialData }: { data: SiteData }) {
                   : "2026–2027 学年第二学期预选课表"
               }
             >
-              {springAcademicSnapshot
-                ? `${compactAcademicYear(springAcademicSnapshot.academicYear)} 春`
-                : "下学期"}
+              <span>{compactAcademicYear(springAcademicSnapshot?.academicYear ?? "2026-2027")} </span>春
             </button>
           </div>
           <button

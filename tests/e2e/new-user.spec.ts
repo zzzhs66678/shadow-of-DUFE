@@ -104,6 +104,31 @@ test("a clean first visit is usable at 320/390/1280px without a modal or eager f
   await expect(page.locator(".today-page")).not.toContainText("接下来七天还没有安排");
 });
 
+test("both semester buttons remain usable from the smallest phone through desktop", async ({ page }) => {
+  await prepare(page);
+  await page.goto("/?view=schedule");
+  const controls = page.locator(".term-switch");
+  for (const width of [320, 360, 375, 390, 768, 1024, 1180, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const name of ["26–27 春", "26–27 秋"]) {
+      const button = controls.getByRole("button", { name, exact: true });
+      await expect(button).toBeInViewport({ ratio: 1 });
+      await button.click();
+      await expect(button).toHaveClass(/active/);
+      await expect(button).toHaveAttribute("aria-pressed", "true");
+      expect(await button.evaluate(el => {
+        const track = el.parentElement!.getBoundingClientRect();
+        const rect = el.getBoundingClientRect();
+        return rect.left > track.left && rect.right < track.right &&
+          rect.top > track.top && rect.bottom < track.bottom &&
+          parseFloat(getComputedStyle(el).borderRadius) >= rect.height / 2 &&
+          el.scrollWidth <= el.clientWidth + 1;
+      })).toBe(true);
+    }
+    expect(await page.locator(".hub-topbar").evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
+});
+
 test("global search opens by shortcut and button, finds a real query and opens the exact course", async ({ page }) => {
   await prepare(page);
   await page.goto("/");

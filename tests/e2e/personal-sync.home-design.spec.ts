@@ -44,7 +44,7 @@ test("idle workspaces only refresh occasionally, edits sync once and a changed s
   await expect(page.locator("html")).toHaveAttribute("data-term", "spring");
   expect(requests).toEqual(["GET", "GET"]);
 
-  await page.locator(".term-switch").getByRole("button", { name: "上学期" }).click();
+  await page.locator(".term-switch").getByRole("button", { name: "26–27 秋" }).click();
   await expect.poll(cachedRevision).toBe(3);
   expect(cloud.preferredTerm).toBe("fall");
   await page.clock.fastForward(15_000);
