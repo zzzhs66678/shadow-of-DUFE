@@ -18,6 +18,8 @@ const config = { tokenPepper: "synthetic-feedback-pepper-for-tests-only", sessio
 test("feedback contract only carries public identifiers and reconstructs an exact local path", async () => {
   assert.equal(buildDataFeedbackContext({ type: "course", courseId: "21040022", path: "//evil.test/?cookie=secret", password: "not read" }).path, "/?view=courses&course=21040022");
   assert.equal(buildDataFeedbackContext({ type: "room", room: "之远楼|1010" }).path, `/?${new URLSearchParams({ view: "rooms", room: "之远楼|1010" })}`);
+  assert.ok(buildDataFeedbackContext({ type: "course", courseId: "21040013", meetingId: "s27-21040013-01-m2" }));
+  assert.equal(buildDataFeedbackContext({ type: "course", courseId: "21040023", meetingId: "s27-21040013-01" }), null);
   const good = draft();
   assert.deepEqual(validateDataFeedback(good), good);
   for (const patch of [

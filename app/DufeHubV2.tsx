@@ -1528,19 +1528,23 @@ function HubApp({ data: initialData }: { data: SiteData }) {
       setView(viewFromLocation());
       const state = readDiscovery(window.location.search);
       setSelectedRoom(state.room);
-      setSelectedCourse(courses.get(state.course) ?? null);
+      setSelectedCourse(catalog.courses.find((item) => item.id === state.course) ?? null);
       setSelectedMeetingId(state.meeting);
       if (state.building && data.buildings.includes(state.building)) setBuilding(state.building);
       if (state.date && validEventDate(state.date)) setDate(state.date);
       if (state.block) setBlock(state.block);
       setRoomFloorChoice(state.floor);
-      if (state.room) setTerm(state.term);
+      const selected = schedules.get(state.meeting);
+      const courseTerm = new URLSearchParams(window.location.search).get("course-term");
+      if (selected && selected.courseId === state.course) setTerm(selected.term);
+      else if (state.room) setTerm(state.term);
+      else if (state.course && (courseTerm === "spring" || courseTerm === "fall")) setTerm(courseTerm);
     };
     const restore = () => { syncView(); restoreDiscoveryPosition(); };
     syncView();
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
-  }, [courses, data.buildings]);
+  }, [catalog.courses, data.buildings, schedules]);
 
   const closeCourse = useCallback(() => {
     if (window.history.state?.hubLayer === "course" && window.history.state?.hubParent) {
@@ -1548,6 +1552,7 @@ function HubApp({ data: initialData }: { data: SiteData }) {
     } else {
       const url = new URL(window.location.href);
       url.searchParams.delete("course");
+      url.searchParams.delete("course-term");
       url.searchParams.delete("meeting");
       window.history.replaceState(window.history.state, "", localHref(url));
       setSelectedCourse(null);
@@ -1701,6 +1706,7 @@ function HubApp({ data: initialData }: { data: SiteData }) {
   function openCourse(course: Course, meetingId = "") {
     const url = new URL(window.location.href);
     url.searchParams.set("course", course.id);
+    url.searchParams.set("course-term", term);
     if (meetingId) url.searchParams.set("meeting", meetingId);
     else url.searchParams.delete("meeting");
     pushDiscovery(url, "course");
@@ -8027,7 +8033,7 @@ function CourseDrawer({
                 );
               })
             ) : (
-              <p className="quiet-empty">{selectedMeetingId && !focusedSection ? "这个教学班已不在当前课程库中，请返回教室课表重新查看。" : "没找到合适的教学班，少选一个条件试试。"}</p>
+              <p className="quiet-empty">{selectedMeetingId && !focusedSection ? "这个教学班已不在当前课程库中，请返回教室课表重新查看。" : offerings.length ? "没找到合适的教学班，少选一个条件试试。" : "本学期暂无可加入的时段，请以学校后续安排为准。"}</p>
             )}
           </div>
         </section>

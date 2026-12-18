@@ -1,4 +1,4 @@
-export const discoveryKeys = ["room", "course", "meeting"] as const;
+export const discoveryKeys = ["room", "course", "meeting", "course-term"] as const;
 export function localHref(url: URL) { return `${url.pathname}${url.search}${url.hash}`; }
 
 export function safeCourseReturn(value: string | null): string | null {

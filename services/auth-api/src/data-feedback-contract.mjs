@@ -2,6 +2,7 @@
 export const DATA_FEEDBACK_TYPES = ["course", "room", "material"];
 const coursePattern = /^(?:[0-9]{6,12}[A-Za-z]{0,3}|[A-Z]{2,6}[0-9]{3,8})$/u;
 const meetingPattern = /^(fall|spring)-([0-9]{6,12}[A-Za-z]{0,3}|[A-Z]{2,6}[0-9]{3,8})-[A-Za-z0-9]{1,12}-[0-9]{1,8}(?:-venue)?(?:-m[0-9]{1,3})?$/u;
+const springMeeting = /^s27-([0-9]{6,12}[A-Za-z]{0,3}|[A-Z]{2,6}[0-9]{3,8})-[A-Za-z0-9]{1,12}(?:-m[1-9][0-9]{0,2})?$/u;
 const materialPattern = /^[a-f0-9]{20}$/u;
 const roomPattern = /^(之远楼|笃行楼|书音楼|播慧楼|砺金楼)\|[A-Za-z0-9-]{1,20}$/u;
 export const isFeedbackUuid = (value) => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(value);
@@ -16,7 +17,11 @@ export function buildDataFeedbackContext(input) {
   const materialId = input.materialId ?? null;
   const room = input.room ?? null;
   if (courseId !== null && (typeof courseId !== "string" || !coursePattern.test(courseId))) return null;
-  if (meetingId !== null && (typeof meetingId !== "string" || !meetingPattern.test(meetingId) || meetingId.match(meetingPattern)[2] !== courseId)) return null;
+  if (meetingId !== null) {
+    if (typeof meetingId !== "string" || !courseId) return null;
+    const meetingCourse = meetingId.match(meetingPattern)?.[2] ?? meetingId.match(springMeeting)?.[1];
+    if (meetingCourse !== courseId) return null;
+  }
   if (materialId !== null && (typeof materialId !== "string" || !materialPattern.test(materialId))) return null;
   if (room !== null && (typeof room !== "string" || !roomPattern.test(room))) return null;
   if (type === "course" && (!courseId || materialId || room)) return null;
