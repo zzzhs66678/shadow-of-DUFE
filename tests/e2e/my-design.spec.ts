@@ -484,13 +484,25 @@ test("the whole composition participates in opening and returns even when interr
   const original = gallery.getByRole("region", { name: "校园照片原图" });
   const image = original.getByRole("img");
   await expect.poll(() => image.evaluate(img => img.getAnimations().some(animation => animation.playState === "running"))).toBe(true);
-  await page.waitForTimeout(180); await original.screenshot({ path: info.outputPath("morph-early.png") });
-  // Larger thumbnails shorten the zoom. Measure the expanding frame, not the
-  // separately scaled inner image, whose crop intentionally eases back to 1.
-  const early = await image.locator("..").boundingBox();
+  // Sample the frame on the animation timeline. Capturing a screenshot can
+  // otherwise consume most of the opening animation on slower machines.
+  const frame = image.locator("..");
+  const sample = async (progress: number, label: string) => {
+    await frame.evaluate((element, fraction) => {
+      const zoom = element.getAnimations()[0];
+      const duration = Number(zoom.effect!.getComputedTiming().duration);
+      zoom.pause();
+      zoom.currentTime = duration * fraction;
+    }, progress);
+    const box = await frame.boundingBox();
+    await original.screenshot({ path: info.outputPath(`morph-${label}.png`) });
+    return box;
+  };
+  const early = await sample(.17, "early");
   await expect.poll(() => gallery.locator("[data-gallery-scroll] > div").evaluate(element => Number(getComputedStyle(element).opacity))).toBeLessThan(.4);
-  await page.waitForTimeout(420); await original.screenshot({ path: info.outputPath("morph-late.png") });
-  const late = await image.locator("..").boundingBox(); expect(late!.width).toBeGreaterThan(early!.width + sourceBox!.width * .04);
+  const late = await sample(.8, "late");
+  await frame.evaluate(element => element.getAnimations()[0].play());
+  expect(late!.width).toBeGreaterThan(early!.width + sourceBox!.width * .04);
   expect(sourceBox!.width).toBeLessThan(late!.width);
   await page.keyboard.press("Escape"); await expect(original).toHaveCount(0); await expect(source).toBeFocused();
   await expect(gallery.locator("[data-gallery-scroll] > div")).toHaveCSS("opacity", "1");
