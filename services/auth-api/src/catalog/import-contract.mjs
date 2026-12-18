@@ -287,7 +287,10 @@ function importCourses(rows, base, errors, warnings, addError) {
     seen.add(row.时段编号);
     const previous = baseMeetings.get(row.时段编号);
     if (previous && (previous.courseId !== id || previous.sectionId !== row.教学班编号 || previous.term !== row.学期)) addError(number, '时段编号', '已有时段不得改挂课程、教学班或学期；请删除旧时段并新增稳定编号');
-    const section = [id, row.学期, row.课序号, row.教师, row.主修班级];
+    // Unchanged rotating instructors belong to their exact meetings. An
+    // instructor reassignment still requires editing the whole teaching group.
+    const teacherChange = previous && previous.teacher === row.教师 ? null : row.教师;
+    const section = [id, row.学期, row.课序号, teacherChange, row.主修班级];
     if (sectionValues.has(row.教学班编号) && !equal(sectionValues.get(row.教学班编号).value, section)) addError(number, '教学班编号', '同一教学班的课程、学期、课序号、教师和主修班级必须一致');
     else sectionValues.set(row.教学班编号, { value: section, row: number });
     const weekday = weekdayFor(row.星期), periods = parseNumbers(row.节次, 10, '节'), weeks = parseNumbers(row.周次, 18, '周'), location = locationFor(row.地点);
@@ -297,7 +300,9 @@ function importCourses(rows, base, errors, warnings, addError) {
     if (!row.地点 || !location) addError(number, '地点', '请填写完整地点；五栋教学楼的教室号须为字母、数字或连字符');
     if (!weekday || !periods || !weeks || !location) continue;
     const meeting = previous ? { ...meetings.get(previous.id) } : { id: row.时段编号, sectionId: row.教学班编号, meetingIndex: Math.max(0, ...[...meetings.values()].filter((item) => item.sectionId === row.教学班编号).map((item) => item.meetingIndex ?? 0)) + 1, term: row.学期, courseId: id, linked: false };
-    Object.assign(meeting, { title: metadata.title, teacher: row.教师, classNames: row.主修班级, weekday, periods, weeks, ...location });
+    if (teacherChange !== null) delete meeting.teachers;
+    Object.assign(meeting, { title: meeting.term === 'spring' && metadata.title === existingCourse?.title
+      ? course.spring?.title ?? metadata.title : metadata.title, teacher: row.教师, classNames: row.主修班级, weekday, periods, weeks, ...location });
     if (!previous || sequenceFor(previous) !== row.课序号) meeting.courseSequence = row.课序号;
     if (!previous || !equal(previous.periods, periods)) meeting.block = blockFor(periods[0]);
     if (!previous || previous.weekday !== weekday || !equal(previous.periods, periods) || !equal(previous.weeks, weeks)) meeting.timeText = `${compactNumbers(weeks)}周 星期${'一二三四五六日'[weekday - 1]} 第${compactNumbers(periods)}节`;
@@ -316,13 +321,17 @@ function importCourses(rows, base, errors, warnings, addError) {
   // Compare section metadata with untouched meetings too, so partial edits cannot split a section.
   for (const [sectionId, { value, row }] of sectionValues) {
     for (const meeting of sectionMembers.get(sectionId) ?? []) {
-      if (!equal([meeting.courseId, meeting.term, sequenceFor(meeting), meeting.teacher ?? '', meeting.classNames ?? ''], value)) {
+      if (!equal([meeting.courseId, meeting.term, sequenceFor(meeting),
+        value[3] === null && baseMeetings.get(meeting.id)?.teacher === meeting.teacher ? null : meeting.teacher ?? '', meeting.classNames ?? ''], value)) {
         addError(row, '教学班编号', '教学班仍有未同步修改的时段；教师、主修班级和课序号应一次更新该班全部时段'); break;
       }
     }
   }
   for (const meeting of meetings.values()) {
-    if (touchedCourses.has(meeting.courseId)) meeting.title = courses.get(meeting.courseId).title;
+    if (touchedCourses.has(meeting.courseId)) {
+      const course = courses.get(meeting.courseId);
+      meeting.title = meeting.term === 'spring' ? course.spring?.title ?? course.title : course.title;
+    }
   }
   for (const id of affectedScheduleCourses) {
     const course = courses.get(id), schedules = [...meetings.values()].filter((meeting) => meeting.courseId === id);

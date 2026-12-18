@@ -158,20 +158,21 @@ test("teacher timetables keep same-name UUIDs separate and preserve unlinked pub
       store.searchUnlinkedTimetableNames("教师"),
     ]);
     const ids = (result) => result.schedules.map((item) => item.id);
-    assert.deepEqual(ids(one), ["one", "one-other-time", "changed"]);
+    assert.deepEqual(ids(one), ["one", "one-other-time", "changed", "archived"]);
+    assert.equal(one.schedules.at(-1).termKey, "2026-2027-spring");
     assert.deepEqual(ids(two), ["two", "inherited"]);
     assert.equal(two.schedules[0].termKey, "2026-2027-fall");
     assert.equal(one.schedules[0].historical, false);
     assert.equal(one.schedules[0].classNames, "会计2401、会计2402");
     assert.equal(two.schedules[0].classNames, "经济2402");
-    assert.deepEqual(one.schedules.map((item) => item.weeks), [[1, 9], [7], [1, 9]]);
+    assert.deepEqual(one.schedules.map((item) => item.weeks), [[1, 9], [7], [1, 9], [1, 9]]);
     assert.deepEqual(namesFound.map((entry) => entry.name).sort(), ["同名教师", "排课教师", "目录教师", "历史教师"].sort());
     assert.equal(await store.getTeacherTimetable({ teacherId: hidden }), null);
     const found = await store.getTeacherTimetable({ sourceName: "排课教师" });
     assert.equal(found.teacherId, undefined);
     assert.deepEqual(ids(found), ["unindexed"]);
     assert.deepEqual(ids(await store.getTeacherTimetable({ sourceName: "目录教师" })), []);
-    assert.deepEqual(ids(await store.getTeacherTimetable({ sourceName: "历史教师" })), []);
+    assert.deepEqual(ids(await store.getTeacherTimetable({ sourceName: "历史教师" })), ["archived-source"]);
     assert.deepEqual(ids(await store.getTeacherTimetable({ sourceName: "同名教师" })), ["ambiguous", "old", "withdrawn"]);
     assert.equal(reads, 1, "concurrent queries share the same current catalog projection");
   } finally { await db.close(); }

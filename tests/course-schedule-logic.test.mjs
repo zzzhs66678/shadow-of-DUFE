@@ -70,9 +70,9 @@ test("generated data preserves teachers, sections and all meetings", async () =>
     ],
   );
   assert.ok(teachers.size > 3);
-  assert.equal(data.quality.sourceScheduleRows, 4537);
-  assert.equal(data.quality.multiMeetingRows, 831);
-  assert.equal(data.quality.roomScheduleRows, 5417);
+  assert.equal(data.quality.sourceScheduleRows, 4557);
+  assert.equal(data.quality.multiMeetingRows, 697);
+  assert.equal(data.quality.roomScheduleRows, 5270);
   assert.ok(data.quality.allSourceScheduleRows > data.quality.sourceScheduleRows);
   assert.ok(data.schedules.length > data.quality.roomScheduleRows);
   assert.ok(
@@ -84,6 +84,48 @@ test("generated data preserves teachers, sections and all meetings", async () =>
         item.weeks.length > 0,
     ),
   );
+});
+
+test("2026–27 spring preserves every source row and keeps the two data science classes distinct", async () => {
+  const data = JSON.parse(await readFile(new URL("../public/data/course-data.json", import.meta.url), "utf8"));
+  const spring = data.schedules.filter((row) => row.term === "spring");
+  assert.equal(data.academicYear, "2026-2027");
+  assert.equal(data.courses.filter((course) => course.terms.includes("spring")).length, 989);
+  assert.equal(spring.length, 2565);
+  assert.equal(new Set(spring.map((row) => row.sectionId)).size, 2214);
+  assert.equal(data.unscheduled.length, 33);
+  const sources = spring.flatMap((row) => row.sourceRows ?? [row.sourceRow]);
+  assert.equal(sources.length, 2589);
+  assert.deepEqual(new Set([...sources, ...data.unscheduled.map((row) => row.sourceRow)]),
+    new Set(Array.from({ length: 2400 }, (_, i) => String(i + 2))));
+  assert.ok(spring.every((row) => row.id.startsWith("s27-") && row.sequence && row.weeks.length));
+  assert.equal(data.quality.unmatchedClassLabels, 0);
+  const program = data.majors.find((item) => item.college === "数据科学与人工智能学院" &&
+    item.name === "数据科学与大数据技术");
+  assert.ok(program.aliases.includes("数智大数据") && program.aliases.includes("数科"));
+  const forClass = (name) => spring.filter((row) => row.classNames.split("、").includes(name));
+  const target = forClass("数智大数据2601");
+  assert.equal(target.length, 17);
+  assert.equal(new Set(target.map((row) => row.sectionId)).size, 15);
+  assert.equal(forClass("数科2601").length, 16);
+  assert.ok(target.some((row) => row.title === "离散数学"));
+  assert.ok(!target.some((row) => row.title === "数学分析2"));
+  assert.deepEqual(target.find((row) => row.title === "应用写作").weeks, [2,4,6,8,10,12,14,16,18]);
+  assert.ok(target.every((row) => data.majorCourses.some((link) => link.term === "spring" &&
+    link.majorId === program.id && link.year === 1 && link.courseId === row.courseId)));
+  assert.equal(data.schedules.find((row) => row.id === "fall-59620493-01-178").room, "1014");
+  assert.equal(data.schedules.find((row) => row.id === "fall-21120012-08-219").teacher, "孙轻宇");
+});
+
+test("spring co-teaching and rotating teachers preserve locations, instructors and exact weeks", async () => {
+  const data = JSON.parse(await readFile(new URL("../public/data/course-data.json", import.meta.url), "utf8"));
+  const shared = data.schedules.filter((row) => row.sectionId === "spring-MAN1144-01-2027s");
+  assert.equal(shared.length, 2);
+  assert.ok(shared.every((row) => row.teachers.length === 2 && row.sourceRows.length === 2));
+  const rotating = data.schedules.filter((row) => row.sectionId === "spring-81083462F-01-2027s");
+  assert.equal(new Set(rotating.map((row) => row.teacher)).size, 3);
+  assert.deepEqual(rotating.flatMap((row) => row.weeks).sort((a,b) => a-b),
+    Array.from({ length: 18 }, (_, i) => i + 1));
 });
 
 test("off-map sports venues remain selectable without entering room occupancy", async () => {

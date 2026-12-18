@@ -33,7 +33,7 @@ async function mockSearch(page: Page, teachers: (typeof accounting)[], historica
       classNames: meeting.id === "other" ? "经济2402" : "会计2401、会计2402",
     }));
     if (sourceName) return route.fulfill({ json: { sourceName, periods, schedules: [
-      historical ? { ...schedules[3], term: "spring" } : schedules[3],
+      historical ? { ...schedules[3], term: "spring", termKey: "2025-2026-spring", historical: true } : schedules[3],
     ] } });
     if (!teacherId) return route.fulfill({ json: { items: teachers.length ? [] : [
       { key: "示例教师", name: "示例教师" },
@@ -42,18 +42,19 @@ async function mockSearch(page: Page, teachers: (typeof accounting)[], historica
       schedules: teacherId === accounting.id ? [
         ...schedules.slice(0, 2),
         { ...schedules[0], id: "other-section", courseId: "51130563", sectionLabel: "课序 02", classNames: "金融2403" },
-        ...(historical ? [{ ...schedules[3], term: "spring", weeks: [4], timeText: "4周 星期二 第1–2节" }] : []),
+        ...(historical ? [{ ...schedules[3], term: "spring", termKey: "2026-2027-spring", title: "春季课", weeks: [4], timeText: "4周 星期二 第1–2节" }] : []),
       ] : [schedules[2]],
     } });
   });
   await page.goto("/teachers?q=" + encodeURIComponent(accounting.displayName));
 }
 
-test("only the published semester appears even when an older API returns spring history", async ({ page }) => {
+test("the current spring opens on its own week and fall stays selectable", async ({ page }) => {
   await mockSearch(page, [accounting], true);
   const schedule = page.getByRole("region", { name: "一周课表", exact: true });
-  await expect(schedule.getByText("2026–2027 学年第一学期", { exact: true })).toBeVisible();
-  await expect(schedule.getByRole("combobox", { name: "学期" })).toHaveCount(0);
+  await expect(schedule.getByRole("combobox", { name: "学期" })).toHaveValue("spring");
+  await expect(schedule.getByRole("table")).toContainText("春季课");
+  await schedule.getByRole("combobox", { name: "学期" }).selectOption("fall");
   await expect(schedule.getByText(/2025–2026|历史课表/)).toHaveCount(0);
   await schedule.getByRole("combobox", { name: "教学周" }).selectOption("6");
   await expect(schedule.getByRole("table")).toContainText("证券投资");

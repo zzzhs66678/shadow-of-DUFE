@@ -48,6 +48,7 @@ export function buildCourseCorePayload(courseData) {
       timeTexts.indexes.get(item.timeText),
       venues.indexes.get(item.building),
       rooms.indexes.get(item.room),
+      ...(courseTitles[courseIndexes.get(item.courseId)][1] === item.title ? [] : [item.title]),
     ]),
   };
 }

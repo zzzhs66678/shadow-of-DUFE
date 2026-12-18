@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
+import readExcelFile from "read-excel-file/node";
 import {
   extractMeetingTimes,
   parseWeeks,
@@ -9,77 +10,38 @@ import { createCourseCatalogId } from "./course-catalog-id.mjs";
 import { buildCourseCorePayload } from "./course-core-data.mjs";
 
 const root = resolve(import.meta.dirname, "..");
-const sourcePath = resolve(
-  root,
-  ".codex_tmp/course-workbook-analysis/workbook-data.json",
-);
+const inputs = resolve(root, ".codex_tmp/course-workbook-analysis");
 const outputPath = resolve(root, "public/data/course-data.json");
 const coreOutputPath = resolve(root, "public/data/course-core.json");
 
-const source = JSON.parse(await readFile(sourcePath, "utf8"));
-const sheets = Object.fromEntries(source.sheets.map((sheet) => [sheet.name, sheet]));
-
-const indexRows = sheets["专业索引1"].values.slice(1);
-const rawAliases = indexRows
-  .filter((row) => row[0] && row[1] && row[3])
-  .map((row) => ({
-    college: String(row[0]).trim(),
-    alias: String(row[1]).trim(),
-    name: String(row[3]).trim(),
-  }));
-
-const programMap = new Map();
-for (const item of rawAliases) {
-  const key = `${item.college}::${item.name}`;
-  if (!programMap.has(key)) {
-    programMap.set(key, {
-      id: `major-${programMap.size + 1}`,
-      college: item.college,
-      name: item.name,
-      aliases: [],
-    });
-  }
-  programMap.get(key).aliases.push(item.alias);
+// Arguments: original school export, then the pinned December 13 public catalog.
+const springPath = resolve(process.argv[2] ?? resolve(inputs, "2026-2027学年第二学期预选课表.xlsx"));
+const baselinePath = resolve(process.argv[3] ?? resolve(inputs,
+  "catalog-90a50db3828c6fb00d34bdb4cd150fb3ef5be1594e3f45f3a17ba367fa23aa72.json"));
+const [springWorkbook, baseline] = await Promise.all([
+  readExcelFile(springPath),
+  readFile(baselinePath, "utf8").then(JSON.parse),
+]);
+if (baseline.catalogId !== "course-v1:4f5d83d3cb15503187f15136e53c65a04f0d2960d9ee48218568dafe1eeaabca"
+    || createCourseCatalogId(baseline.schedules) !== baseline.catalogId) {
+  throw new Error("请核对 2026 年秋季课程目录版本");
 }
-const majors = [...programMap.values()];
-const aliases = rawAliases
-  .map((item) => ({
-    ...item,
-    majorId: programMap.get(`${item.college}::${item.name}`).id,
-  }))
-  .sort((a, b) => b.alias.length - a.alias.length);
-const buildings = ["之远楼", "笃行楼", "书音楼", "播慧楼", "砺金楼"];
-const termConfig = {
-  上学期: {
-    key: "fall",
-    sheet: "上学期分类",
-    cohortToYear: { 26: 1, 25: 2, 24: 3, 23: 4 },
-  },
-  下学期: {
-    key: "spring",
-    sheet: "下学期分类",
-    cohortToYear: { 25: 1, 24: 2, 23: 3, 22: 4 },
-  },
-};
+const [header, ...springRows] = springWorkbook.find(({ sheet }) => sheet === "Sheet1")?.data ?? [];
+const columns = "序号 学年学期 开课院系 课程名 课程号 课序号 教师名 教师院系 课程属性 课程类别 学时 学分 教师授课学时 授课时间 上课地点 主修班级".split(" ");
+if (!springRows.length || columns.some((name, i) => header[i] !== name)) {
+  throw new Error("下学期预选课表为空或表头不匹配");
+}
+const springSource = basename(springPath);
 
-const clean = (value) => {
-  if (value === null || value === undefined) return "";
-  const text = String(value).trim();
-  return text === "#NAME?" || text === "#REF!" ? "" : text;
-};
+const { majors, majorAliases, buildings } = baseline;
+const program = majors.find((major) =>
+  major.college === "数据科学与人工智能学院" && major.name === "数据科学与大数据技术");
+if (!program) throw new Error("专业索引缺少数据科学与大数据技术");
+program.aliases.push("数智大数据");
+majorAliases.push({ college: program.college, name: program.name, alias: "数智大数据", majorId: program.id });
+const aliases = new Map(majorAliases.map((item) => [item.alias, item.majorId]));
 
-const parseMajor = (className, config) => {
-  const normalized = clean(className).replace(/\s/g, "");
-  if (!normalized || /任选|选修/.test(normalized)) return null;
-
-  const cohortMatch = normalized.match(/(\d{2})(?=\d{2}(?:\D|$))/);
-  const cohort = cohortMatch?.[1] ?? normalized.match(/(\d{2})/)?.[1];
-  const year = cohort ? config.cohortToYear[cohort] : undefined;
-  const matched = aliases.find((major) => normalized.startsWith(major.alias));
-
-  return matched && year ? { majorId: matched.majorId, year } : null;
-};
-
+const clean = (value) => String(value ?? "").trim();
 const parseBuilding = (location) =>
   buildings.find((building) => clean(location).includes(building)) ?? "";
 
@@ -116,207 +78,159 @@ const blockForPeriods = (periods) => {
   return periods.length ? 4 : 0;
 };
 
-const courseMap = new Map();
-const majorCourseMap = new Map();
-const schedules = [];
-const publicElectives = new Map();
+// Keep the verified fall schedule verbatim. Retired IDs remain resolvable for
+// learning materials, but do not become active courses in the new semester.
+const isFall = (row) => row.term === "fall";
+const schedules = baseline.schedules.filter(isFall);
+const fallTeachers = new Map();
+for (const row of schedules) {
+  if (!fallTeachers.has(row.courseId)) fallTeachers.set(row.courseId, new Set());
+  if (row.teacher) fallTeachers.get(row.courseId).add(row.teacher);
+}
+const courseMap = new Map(baseline.courses.map((course) => {
+  const fall = course.terms.includes("fall");
+  return [course.id, {
+    ...course,
+    terms: fall ? ["fall"] : [],
+    teachers: fall ? [...(fallTeachers.get(course.id) ?? course.teachers)] : [],
+  }];
+}));
+const relations = new Map();
+const publicElectives = new Set();
+const sections = new Map();
+const unscheduled = [];
 const unmatchedClasses = new Set();
-let sourceScheduleRows = 0;
-let multiMeetingRows = 0;
-let allSourceScheduleRows = 0;
-let allMultiMeetingRows = 0;
-let roomScheduleRows = 0;
+const term = "spring";
 
-for (const config of Object.values(termConfig)) {
-  const rows = sheets[config.sheet].values.slice(1);
-
-  for (const row of rows) {
-    const courseId = clean(row[7]);
-    const title = clean(row[6]);
-    if (!courseId || !title) continue;
-
-    const course = courseMap.get(courseId) ?? {
-      id: courseId,
-      title,
-      college: clean(row[5]),
-      category: clean(row[12]),
-      property: clean(row[11]),
-      credits: clean(row[14]),
-      textbook: clean(row[18]),
-      publisher: clean(row[19]),
-      author: clean(row[23] ?? row[22]),
-      terms: [],
-      teachers: [],
-    };
-    if (!course.terms.includes(config.key)) course.terms.push(config.key);
-    const teacher = clean(row[9]);
-    if (teacher && !course.teachers.includes(teacher)) course.teachers.push(teacher);
+for (const [i, row] of springRows.entries()) {
+  const sourceRow = String(i + 2);
+  const [, semester, college, title, courseId, sequence, teacher, , property, category,
+    , credits, , time, locationText, classText] = row.map(clean);
+  if (semester !== "2026-2027学年第二学期" || !title || !courseId || !sequence || !teacher) {
+    throw new Error(`预选课表第 ${sourceRow} 行学期或教学班信息不完整`);
+  }
+  const metadata = { title, college, category, property, credits };
+  let course = courseMap.get(courseId);
+  if (!course?.terms.length) {
+    course = { id: courseId, ...metadata, textbook: "", publisher: "", author: "", terms: [], teachers: [] };
     courseMap.set(courseId, course);
+  }
+  if (!course.terms.includes(term)) {
+    const changes = Object.entries(metadata).filter(([field, value]) => course[field] !== value);
+    if (changes.length) course.spring = Object.fromEntries(changes);
+    course.terms.push(term);
+  }
+  if (!course.teachers.includes(teacher)) course.teachers.push(teacher);
 
-    const classNames = clean(row[17])
-      .split(/[，,、；;]/)
-      .map((part) => part.trim())
-      .filter(Boolean);
-    let linked = false;
-
-    for (const className of classNames) {
-      const association = parseMajor(className, config);
-      if (!association) {
-        if (/任选|选修/.test(className)) {
-          publicElectives.set(`${config.key}-${courseId}`, {
-            courseId,
-            term: config.key,
-          });
-        } else if (className) {
-          unmatchedClasses.add(className);
-        }
-        continue;
-      }
-
-      linked = true;
-      majorCourseMap.set(
-        `${association.majorId}-${association.year}-${config.key}-${courseId}`,
-        {
-          majorId: association.majorId,
-          year: association.year,
-          term: config.key,
-          courseId,
-        },
-      );
+  const classes = classText.split(/[，,、；;]/).map(clean).filter(Boolean);
+  if (!classes.length && property === "任选") publicElectives.add(courseId);
+  let linked = false;
+  for (const name of classes) {
+    const match = name.match(/^(.+?)(2[3-6])\d{2}$/u);
+    const majorId = match && aliases.get(match[1]);
+    if (!majorId) {
+      unmatchedClasses.add(name);
+      continue;
     }
+    linked = true;
+    const year = 27 - Number(match[2]);
+    relations.set(`${majorId}-${year}-${courseId}`, { majorId, year, term, courseId });
+  }
 
-    const meetingTimes = extractMeetingTimes(row[15]);
-    const meetingLocations = splitMeetingLocations(row[16]);
-    if (!meetingTimes.length) continue;
-
-    allSourceScheduleRows += 1;
-    if (meetingTimes.length > 1) allMultiMeetingRows += 1;
-    const hasTargetBuilding = meetingLocations.some((location) =>
-      Boolean(parseBuilding(location)),
-    );
-    if (hasTargetBuilding) {
-      sourceScheduleRows += 1;
-      if (meetingTimes.length > 1) multiMeetingRows += 1;
+  const classNames = classes.join("、");
+  const sectionId = `spring-${courseId}-${sequence}-2027s`;
+  const section = sections.get(sectionId) ?? { classNames, title, meetings: new Map() };
+  if (section.classNames !== classNames || section.title !== title) {
+    throw new Error(`预选课表第 ${sourceRow} 行同一课号和课序号的课程名或主修班级有差异`);
+  }
+  sections.set(sectionId, section);
+  const times = extractMeetingTimes(time);
+  const locations = splitMeetingLocations(locationText);
+  if (times.join(",") !== time || times.length !== locations.length) {
+    throw new Error(`预选课表第 ${sourceRow} 行时间地点不匹配`);
+  }
+  if (!times.length) {
+    unscheduled.push({ term, sourceRow, courseId, sequence, teacher, classNames });
+  }
+  for (const [i, timeText] of times.entries()) {
+    const location = locations[i];
+    const key = JSON.stringify([timeText, location]);
+    // Preserve every instructor. Co-taught meetings occupy just one slot.
+    const shared = section.meetings.get(key);
+    if (shared) {
+      shared.sourceRows ??= [shared.sourceRow];
+      shared.sourceRows.push(sourceRow);
+      shared.teachers ??= [shared.teacher];
+      shared.teachers.push(teacher);
+      shared.teacher = shared.teachers.join("、");
+      continue;
     }
-    const sourceRow = clean(row[2]);
-    const sectionNumber = clean(row[8]);
-    const sectionId = `${config.key}-${courseId}-${sectionNumber}-${sourceRow}`;
-    // Preserve the V10 IDs used by existing local timetables. New schedules
-    // outside the five-building room map use the stable section identifier.
-    const legacyId = hasTargetBuilding
-      ? `${config.key}-${courseId}-${sectionNumber}-${sourceScheduleRows}`
-      : `${sectionId}-venue`;
-
-    meetingTimes.forEach((timeText, meetingIndex) => {
-      const location =
-        meetingLocations[meetingIndex] ??
-        meetingLocations.at(-1) ??
-        clean(row[16]);
-      const targetBuilding = parseBuilding(location);
-      const building = parseVenue(location);
-      const periods = parsePeriods(timeText);
-      if (targetBuilding) roomScheduleRows += 1;
-      const scheduleId =
-        meetingIndex === 0
-          ? legacyId
-          : `${legacyId}-m${meetingIndex + 1}`;
-      schedules.push({
-        id: scheduleId,
-        sectionId,
-        meetingIndex: meetingIndex + 1,
-        sourceRow,
-        term: config.key,
-        courseId,
-        title,
-        teacher,
-        weekday: parseWeekday(timeText),
-        block: blockForPeriods(periods),
-        periods,
-        weeks: parseWeeks(timeText),
-        timeText,
-        building,
-        room: parseRoom(location, building),
-        classNames: classNames.join("、"),
-        linked,
-      });
-    });
+    const periods = parsePeriods(timeText);
+    const weeks = parseWeeks(timeText);
+    const weekday = parseWeekday(timeText);
+    const building = parseVenue(location);
+    const room = parseRoom(location, building);
+    if (!weeks.length || !periods.length || !weekday || (buildings.includes(building) && !room)) {
+      throw new Error(`预选课表第 ${sourceRow} 行的时段或教室无效`);
+    }
+    const meetingIndex = section.meetings.size + 1;
+    const baseId = `s27-${courseId}-${sequence}`;
+    const meeting = {
+      id: meetingIndex === 1 ? baseId : `${baseId}-m${meetingIndex}`,
+      sectionId, meetingIndex, sourceRow, term, courseId, title, teacher,
+      weekday, block: blockForPeriods(periods), periods, weeks, timeText,
+      building, room, classNames, linked, sequence,
+    };
+    section.meetings.set(key, meeting);
+    schedules.push(meeting);
   }
 }
 
-const colleges = [...new Set(majors.map((major) => major.college))]
-  .sort((a, b) => a.localeCompare(b, "zh-CN"))
-  .map((name) => ({
-    name,
-    majorIds: majors.filter((major) => major.college === name).map((major) => major.id),
-  }));
-
+// Count source rows separately from meetings even for shared teaching.
+const bySource = new Map();
+for (const meeting of schedules) {
+  for (const line of meeting.sourceRows ?? [meeting.sourceRow]) {
+    const key = `${meeting.term}-${line}`;
+    if (!bySource.has(key)) bySource.set(key, []);
+    bySource.get(key).push(meeting);
+  }
+}
+const inBuilding = (item) => buildings.includes(item.building);
+const allRows = [...bySource.values()];
+const roomRows = allRows.filter((items) => items.some(inBuilding));
+const multiple = (items) => items.length > 1;
 const payload = {
+  ...baseline,
   catalogId: createCourseCatalogId(schedules),
   generatedAt: new Date().toISOString(),
-  source: "专业课程按上下学期拆分.xlsx",
-  disclaimer:
-    "课程与教室状态由导入课表推算，不代表实时占用；临时调课、考试和活动请以学校官方通知为准。",
-  semesters: [
-    { key: "fall", label: "上学期", mode: "day" },
-    { key: "spring", label: "下学期", mode: "night" },
-  ],
-  periods: [
-    { block: 1, label: "第一大节", short: "1–2节", time: "08:00–09:35" },
-    { block: 2, label: "第二大节", short: "3–4节", time: "09:55–11:30" },
-    { block: 3, label: "第三大节", short: "5–7节", time: "13:00–15:25" },
-    { block: 4, label: "第四大节", short: "8–10节", time: "18:15–20:40" },
-  ],
-  buildings,
-  colleges,
-  majors,
-  majorAliases: aliases,
-  courses: [...courseMap.values()].sort((a, b) =>
-    a.title.localeCompare(b.title, "zh-CN"),
-  ),
-  majorCourses: [...majorCourseMap.values()],
+  source: "2026-2027学年第一学期正式目录、" + springSource,
+  academicYear: "2026-2027",
+  courses: [...courseMap.values()].sort((a, b) => a.title.localeCompare(b.title, "zh-CN")),
+  majorCourses: [...baseline.majorCourses.filter(isFall), ...relations.values()],
   schedules,
-  publicElectives: [...publicElectives.values()],
+  unscheduled,
+  publicElectives: [...baseline.publicElectives.filter(isFall),
+    ...[...publicElectives].map((courseId) => ({ courseId, term }))],
   quality: {
-    sourceRows:
-      sheets["上学期分类"].values.length +
-      sheets["下学期分类"].values.length -
-      2,
+    sourceRows: 2660 + springRows.length, // 2,660 fall rows in the pinned release.
     unmatchedClassLabels: unmatchedClasses.size,
-    sourceScheduleRows,
-    multiMeetingRows,
-    allSourceScheduleRows,
-    allMultiMeetingRows,
-    roomScheduleRows,
+    sourceScheduleRows: roomRows.length,
+    multiMeetingRows: roomRows.filter(multiple).length,
+    allSourceScheduleRows: allRows.length,
+    allMultiMeetingRows: allRows.filter(multiple).length,
+    roomScheduleRows: schedules.filter(inBuilding).length,
   },
 };
 
+const full = JSON.stringify(payload) + "\n";
+const core = JSON.stringify(buildCourseCorePayload(payload)) + "\n";
+const budget = JSON.parse(await readFile(resolve(root, "performance-budgets.json"), "utf8"));
+if (Buffer.byteLength(full) > budget.deferredCourseIndex.maxBytes ||
+    Buffer.byteLength(core) > budget.initialRoute.maxBytes) {
+  throw new Error("新目录超出网站加载预算");
+}
 await mkdir(dirname(outputPath), { recursive: true });
-await writeFile(outputPath, `${JSON.stringify(payload)}\n`, "utf8");
-await writeFile(
-  coreOutputPath,
-  `${JSON.stringify(buildCourseCorePayload(payload))}\n`,
-  "utf8",
-);
-
-console.log(
-  JSON.stringify(
-    {
-      colleges: payload.colleges.length,
-      majors: payload.majors.length,
-      courses: payload.courses.length,
-      majorCourses: payload.majorCourses.length,
-      schedules: payload.schedules.length,
-      sourceScheduleRows: payload.quality.sourceScheduleRows,
-      multiMeetingRows: payload.quality.multiMeetingRows,
-      allSourceScheduleRows: payload.quality.allSourceScheduleRows,
-      allMultiMeetingRows: payload.quality.allMultiMeetingRows,
-      roomScheduleRows: payload.quality.roomScheduleRows,
-      publicElectives: payload.publicElectives.length,
-      unmatchedClassLabels: payload.quality.unmatchedClassLabels,
-      outputPath,
-      coreOutputPath,
-    },
-    null,
-    2,
-  ),
-);
+await Promise.all([writeFile(outputPath, full), writeFile(coreOutputPath, core)]);
+console.log({ springRows: springRows.length, sections: sections.size,
+  springMeetings: schedules.filter((item) => item.term === term).length,
+  unscheduled: unscheduled.length, unmatched: [...unmatchedClasses], ...payload.quality });

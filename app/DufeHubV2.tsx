@@ -108,6 +108,7 @@ type Course = {
   author: string;
   terms: string[];
   teachers: string[];
+  spring?: Partial<Pick<Course, "title" | "college" | "category" | "property" | "credits">>;
 };
 type Schedule = {
   id: string;
@@ -120,6 +121,8 @@ type Schedule = {
   sectionCode?: string;
   title: string;
   teacher: string;
+  teachers?: string[];
+  sequence?: string;
   weekday: number;
   block: number;
   periods: number[];
@@ -145,6 +148,7 @@ type SiteData = {
     courseId: string;
   }>;
   schedules: Schedule[];
+  unscheduled?: Array<Pick<Schedule, "term" | "courseId" | "teacher">>;
   quality: { roomScheduleRows: number };
 };
 type CourseCorePayload = {
@@ -175,6 +179,7 @@ type CourseCorePayload = {
       timeTextIndex: number,
       venueIndex: number,
       roomIndex: number,
+      meetingTitle?: string,
     ]
   >;
 };
@@ -209,11 +214,12 @@ function inflateCourseCore(payload: CourseCorePayload): SiteData {
       timeTextIndex,
       venueIndex,
       roomIndex,
+      meetingTitle,
     ]): Schedule => ({
       id,
       term: encodedTerm === 0 ? "fall" : "spring",
       courseId: courses[courseIndex]?.id ?? "",
-      title: courses[courseIndex]?.title ?? "课程",
+      title: meetingTitle ?? courses[courseIndex]?.title ?? "课程",
       teacher: payload.dictionaries.teachers[teacherIndex] ?? "",
       weekday,
       block,
@@ -935,13 +941,42 @@ export function DufeHubV2() {
 
 type FullDataStatus = "idle" | "loading" | "ready" | "error";
 
+function meetingTeachers(meeting: Schedule) {
+  return meeting.teachers ?? (meeting.teacher ? [meeting.teacher] : []);
+}
+
+function coursesForTerm(catalog: SiteData, term: Term) {
+  const names = new Map<string, Set<string>>();
+  function record(courseId: string, teacher: string) {
+    const teachers = names.get(courseId) ?? new Set<string>();
+    teachers.add(teacher);
+    names.set(courseId, teachers);
+  }
+  for (const meeting of catalog.schedules) {
+    if (meeting.term !== term) continue;
+    for (const teacher of meetingTeachers(meeting)) record(meeting.courseId, teacher);
+  }
+  for (const row of catalog.unscheduled ?? []) {
+    if (row.term === term) record(row.courseId, row.teacher);
+  }
+  return catalog.courses.map((course) => ({
+    ...course,
+    ...(term === "spring" ? { ...course.spring, textbook: "", author: "", publisher: "" } : {}),
+    teachers: [...(names.get(course.id) ?? [])],
+  }));
+}
+
 function HubApp({ data: initialData }: { data: SiteData }) {
-  const [data, setData] = useState(initialData);
+  const [catalog, setData] = useState(initialData);
   const [fullDataStatus, setFullDataStatus] =
     useState<FullDataStatus>("idle");
   const fullDataRequestRef = useRef<Promise<void> | null>(null);
   const [view, setView] = useState<View>("home");
   const [term, setTerm] = useState<Term>("fall");
+  const data = useMemo(() => ({
+    ...catalog,
+    courses: coursesForTerm(catalog, term),
+  }), [catalog, term]);
   const [previewScope, setPreviewScope] = useState("");
   const [saved, setSaved] = useState<SavedState>(emptySavedState);
   const [hydrated, setHydrated] = useState(false);
@@ -1597,19 +1632,16 @@ function HubApp({ data: initialData }: { data: SiteData }) {
     const teacherSet = new Set<string>();
     const roomSet = new Set<string>();
     for (const schedule of data.schedules) {
-      if (
-        schedule.teacher &&
-        normalize(schedule.teacher).includes(needle) &&
-        !teacherSet.has(schedule.teacher)
-      ) {
-        teacherSet.add(schedule.teacher);
+      for (const teacher of meetingTeachers(schedule)) {
+        if (!normalize(teacher).includes(needle) || teacherSet.has(teacher)) continue;
+        teacherSet.add(teacher);
         items.push({
-          key: `teacher-${schedule.teacher}`,
+          key: `teacher-${teacher}`,
           kind: "teacher",
-          title: schedule.teacher,
+          title: teacher,
           meta: "查看教师档案、教学班与评价",
-          teacher: schedule.teacher,
-          score: normalize(schedule.teacher) === needle ? 0 : 2,
+          teacher,
+          score: normalize(teacher) === needle ? 0 : 2,
         });
       }
       const fullRoom = `${schedule.building}${schedule.room}`;
@@ -1837,7 +1869,7 @@ function HubApp({ data: initialData }: { data: SiteData }) {
               title={
                 springAcademicSnapshot
                   ? `${springAcademicSnapshot.academicYear} ${springAcademicSnapshot.termLabel}`
-                  : "下学期"
+                  : "2026–2027 学年第二学期预选课表"
               }
             >
               {springAcademicSnapshot
@@ -2303,7 +2335,7 @@ function HubApp({ data: initialData }: { data: SiteData }) {
           selectedMeetingId={selectedMeetingId}
           fromRoom={Boolean(selectedRoom)}
           catalogId={data.catalogId}
-          course={selectedCourse}
+          course={courses.get(selectedCourse.id) ?? selectedCourse}
           materials={materials.filter(
             (item) =>
               item.courseIds.includes(selectedCourse.id),
@@ -4503,6 +4535,9 @@ function SchedulePage({
     }
     return grouped;
   }, [data.schedules, term]);
+  const termScheduleIds = useMemo(() => new Set(
+    data.schedules.filter((row) => row.term === term).map((row) => row.id),
+  ), [data.schedules, term]);
   const coursesByCode = useMemo(
     () =>
       new Map(
@@ -4733,7 +4768,7 @@ function SchedulePage({
             }}
           >
             {academicSnapshot && plan.name === "默认课表" ? "手动选课" : plan.name}
-            <small>{plan.scheduleIds.length}</small>
+            <small>{plan.scheduleIds.filter((id) => termScheduleIds.has(id)).length}</small>
           </button>
         ))}
         <button onClick={newPlan}>＋ 新建方案</button>
@@ -4912,7 +4947,7 @@ function SchedulePage({
                   ),
                 ];
                 const teacherCount = new Set(
-                  offerings.map((item) => item.teacher).filter(Boolean),
+                  offerings.flatMap(meetingTeachers),
                 ).size;
                 return (
                   <article key={course.id}>
@@ -7676,6 +7711,7 @@ function CourseDrawer({
       const conflicts = scheduleConflictDetails(meetings, activeSchedules);
       return {
         id,
+        teachers: [...new Set(meetings.flatMap(meetingTeachers))],
         meetings: meetings.sort(
           (a, b) => a.weekday - b.weekday || a.block - b.block,
         ),
@@ -7692,7 +7728,7 @@ function CourseDrawer({
       );
     });
   const teachers = [
-    ...new Set(sections.map((section) => section.meetings[0]?.teacher).filter(Boolean)),
+    ...new Set(offerings.flatMap(meetingTeachers)),
   ].sort((a, b) => a.localeCompare(b, "zh-CN"));
   const offeringBuildings = [
     ...new Set(
@@ -7705,7 +7741,9 @@ function CourseDrawer({
     if (!showOtherSections && section !== focusedSection) return false;
     const first = section.meetings[0];
     if (!first) return false;
-    if (teacherFilter !== "all" && first.teacher !== teacherFilter) return false;
+    if (teacherFilter !== "all" && !section.meetings.some(
+      (meeting) => meetingTeachers(meeting).includes(teacherFilter),
+    )) return false;
     if (
       weekdayFilter &&
       !section.meetings.some((meeting) => meeting.weekday === weekdayFilter)
@@ -7798,7 +7836,7 @@ function CourseDrawer({
               <span className="drawer-label">{!showOtherSections ? "当前教学班" : "选择教学班"}</span>
               <small>
                 {!showOtherSections && focusedSection ? (focusedSection.meetings[0].sectionCode ? `课序号 ${focusedSection.meetings[0].sectionCode}` : `课程号 ${course.id}`) : <>{sections.length} 个教学班 ·{" "}
-                {new Set(offerings.map((item) => item.teacher).filter(Boolean)).size}{" "}
+                {teachers.length}{" "}
                 位教师</>}
               </small>
             </div>
@@ -7933,7 +7971,9 @@ function CourseDrawer({
                   >
                     <div>
                       <header>
-                        {first.teacher ? (
+                        {section.teachers.length > 1 ? (
+                          <strong>{section.teachers.join("、")}</strong>
+                        ) : first.teacher ? (
                           <TeacherRecordLink
                             className="teacher-record-link"
                             returnTo={returnTo}
@@ -7947,11 +7987,12 @@ function CourseDrawer({
                         </span>
                       </header>
                       <small>
-                        {first.classNames || "班级未标注"}
+                        {first.sequence && `课序 ${first.sequence} · `}{first.classNames || "班级未标注"}
                       </small>
                       <div className="section-meetings">
                         {section.meetings.map((meeting) => (
                           <span key={meeting.id}>
+                            {section.teachers.length > 1 && `${meeting.teacher} · `}
                             {weekdayLabels[meeting.weekday % 7]} ·{" "}
                             {meeting.timeText} · {meeting.building}
                             {meeting.room} · {scheduleWeeksLabel(meeting)}
@@ -8071,7 +8112,9 @@ function CourseDrawer({
                     <span className={section.conflict ? "conflict" : "available"}>
                       {section.conflict ? "冲突" : "可用"}
                     </span>
-                    {first.teacher ? (
+                    {section.teachers.length > 1 ? (
+                      <strong>{section.teachers.join("、")}</strong>
+                    ) : first.teacher ? (
                       <TeacherRecordLink
                         className="teacher-record-link"
                         catalogId={catalogId}

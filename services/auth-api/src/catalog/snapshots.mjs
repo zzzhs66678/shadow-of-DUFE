@@ -59,7 +59,8 @@ export function buildCatalogCore(payload) {
     dictionaries: { teachers: teachers.items, timeTexts: timeTexts.items, venues: venues.items, rooms: rooms.items },
     schedules: payload.schedules.map(item => [item.id, item.term === 'fall' ? 0 : 1, courseIndexes.get(item.courseId),
       teachers.indexes.get(item.teacher), item.weekday, item.block, item.weeks, timeTexts.indexes.get(item.timeText),
-      venues.indexes.get(item.building), rooms.indexes.get(item.room)]) };
+      venues.indexes.get(item.building), rooms.indexes.get(item.room),
+      ...(courseTitles[courseIndexes.get(item.courseId)][1] === item.title ? [] : [item.title])]) };
 }
 
 export async function makeCatalogSnapshot(kind, payload, { baseline = false } = {}) {

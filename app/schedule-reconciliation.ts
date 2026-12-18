@@ -61,8 +61,14 @@ function identityOf(meeting: ScheduledMeeting): Identity | null {
   // The final number is a source row/legacy counter, NOT the actual section.
   // Core only retains id; off-map venue IDs and -m2/-m3 meetings use the same grammar.
   for (const value of [meeting.sectionId, meeting.id]) {
+    const spring = text(value).match(/^s27-([A-Za-z0-9]+)-([A-Za-z0-9]+)(?:-m[1-9]\d*)?$/u);
+    if (spring) {
+      if (meeting.term !== "spring") return null;
+      courses.add(spring[1].toUpperCase());
+      sections.add(spring[2].toUpperCase());
+    }
     const catalog = text(value).match(
-      /^(fall|spring)-([A-Za-z0-9]+)-([A-Za-z0-9]+)-\d+(?:-venue)?(?:-m[1-9]\d*)?$/u,
+      /^(fall|spring)-([A-Za-z0-9]+)-([A-Za-z0-9]+)-(?:\d+|2027s)(?:-venue)?(?:-m[1-9]\d*)?$/u,
     );
     if (!catalog) continue;
     if (catalog[1] !== text(meeting.term)) return null;

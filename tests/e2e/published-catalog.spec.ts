@@ -20,8 +20,8 @@ test.beforeAll(async () => {
     readFile(new URL("../../public/data/resource-manifest.json", import.meta.url), "utf8"),
   ]);
   const courses = JSON.parse(courseText), materials = JSON.parse(materialText);
-  expect(courses.schedules).toHaveLength(5870);
-  expect(courses.courses).toHaveLength(1759);
+  expect(courses.schedules).toHaveLength(5732);
+  expect(courses.courses).toHaveLength(1951);
   expect(materials.materials).toHaveLength(457);
   const changedCourse = courses.courses[0];
   changedCourseId = changedCourse.id; originalTitle = changedCourse.title;

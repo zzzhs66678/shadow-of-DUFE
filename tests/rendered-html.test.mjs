@@ -229,7 +229,7 @@ test("course index preserves the expected source relationships", async () => {
 
   assert.equal(data.colleges.length, 19);
   assert.equal(data.majors.length, 72);
-  assert.equal(data.courses.length, 1759);
+  assert.equal(data.courses.length, 1951);
   assert.equal(data.buildings.length, 5);
   assert.deepEqual(data.buildings, [
     "之远楼",
@@ -239,7 +239,7 @@ test("course index preserves the expected source relationships", async () => {
     "砺金楼",
   ]);
   assert.ok(data.majorCourses.length > 4000);
-  assert.ok(data.schedules.length > 5800);
+  assert.equal(data.schedules.length, 5732);
   const roomSchedules = data.schedules.filter((item) =>
     data.buildings.includes(item.building),
   );

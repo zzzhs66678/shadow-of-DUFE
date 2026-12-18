@@ -12,6 +12,8 @@ type TimetableTarget =
 
 type TimetableMeeting = WeekScheduleLesson & {
   term: Term;
+  termKey?: string;
+  historical?: boolean;
   weeks: number[];
   courseId: string;
   sectionLabel: string;
@@ -71,7 +73,8 @@ export function TeacherWeekSchedule({ id, teacherId, sourceName, name, college }
         if (result.teacherId !== teacherId || result.sourceName !== sourceName) {
           throw new Error("teacher_schedule_mismatch");
         }
-        const schedules = result.schedules.filter((meeting) => terms.includes(meeting.term));
+        const schedules = result.schedules.filter((meeting) => terms.includes(meeting.term) && !meeting.historical &&
+          (!meeting.termKey || meeting.termKey === catalogTeachingTerms[meeting.term].academicTermKey));
         const firstScheduledTerm = schedules[0]?.term;
         if (firstScheduledTerm && !schedules.some((meeting) => meeting.term === currentTerm)) {
           setTerm(firstScheduledTerm);

@@ -24,6 +24,7 @@ test("course core preserves every schedule identity and home field", async () =>
         timeTextIndex,
         venueIndex,
         roomIndex,
+        meetingTitle,
       ]) => {
         const [courseId, title] = core.courseTitles[courseIndex];
         return [
@@ -31,7 +32,7 @@ test("course core preserves every schedule identity and home field", async () =>
           {
             term: encodedTerm === 0 ? "fall" : "spring",
             courseId,
-            title,
+            title: meetingTitle ?? title,
             teacher: core.dictionaries.teachers[teacherIndex],
             weekday,
             block,

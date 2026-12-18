@@ -305,7 +305,7 @@ const full = JSON.parse(await readFile(new URL("../public/data/course-data.json"
 const core = JSON.parse(await readFile(new URL("../public/data/course-core.json", import.meta.url), "utf8"));
 
 function projectOfficial(schedule) {
-  const match = schedule.sectionId.match(/^(fall|spring)-([A-Za-z0-9]+)-([A-Za-z0-9]+)-\d+$/u);
+  const match = schedule.sectionId.match(/^(fall|spring)-([A-Za-z0-9]+)-([A-Za-z0-9]+)-(?:\d+|2027s)$/u);
   assert.ok(match, schedule.sectionId);
   return {
     ...schedule,

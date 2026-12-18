@@ -17,16 +17,16 @@ const fixture = () => ({
 const newRow = (changes = {}) => ({ ...exportCatalogRows('courses', fixture())[0], 操作: '新增', 课程号: 'C2', 教学班编号: 'S2', 时段编号: 'M3', 主修班级: '甲2501', 地点: '体育场西区', ...changes });
 const materialRow = (changes = {}) => ({ 操作: '新增', 资料编号: 'abcdef1234567890abcd', 标题: '复习讲义', 课程号: 'C1', 分类: '课件', 链接: '/resources/files/uploads/12345678-1234-1234-1234-123456789012.pdf', 描述: '带逗号,和\n换行', ...changes });
 
-test('actual 5,870-meeting catalog roundtrips without altering any baseline fact', async () => {
+test('actual 5,732-meeting catalog roundtrips without altering any baseline fact', async () => {
   const base = JSON.parse(await readFile(new URL('../public/data/course-data.json', import.meta.url), 'utf8'));
-  assert.equal(base.schedules.length, 5870);
+  assert.equal(base.schedules.length, 5732);
   const rows = parseCatalogCsv(writeCatalogCsv(exportCatalogRows('courses', base), CATALOG_COLUMNS.courses));
   const result = applyCatalogImport('courses', rows, base);
   assert.deepEqual(result.errors, []);
   assert.deepEqual(result.changes, []);
   assert.deepEqual(result.payload, base);
-  assert.equal(result.summary.unchanged, 5881);
-  assert.equal(result.payload.courses.length, 1759);
+  assert.equal(result.summary.unchanged, 5913);
+  assert.equal(result.payload.courses.length, 1951);
 });
 
 test('actual materials roundtrip retains previews, bytes, tags and shared associations', async () => {
