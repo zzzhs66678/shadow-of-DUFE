@@ -7,3 +7,7 @@
 - `dufe-tree-avenue-day.webp`, `dufe-tree-avenue-night.webp`, `dufe-welcome-arch.webp`, `dufe-winter-wayfinding.webp`, `dufe-winter-stadium.webp`, `dufe-winter-pavilion.webp`, and `dufe-winter-stone-sign.webp`: original Northeast University of Finance and Economics campus photographs supplied by the site creator on 3 August 2026 and converted to WebP for this project.
 - `backstage-night.jpg` is the night bus illustration supplied by the site creator for the backstage panel on 13 December 2026.
 - `dufesh-social.png`: original social-preview artwork created specifically for East Finance Shadow using the project's paper, ink and cinnabar visual system; it contains no third-party character, logo or game asset.
+
+## 教学楼地图
+
+`zhiyuan.webp`、`duxing.webp`、`shuyin.webp`、`bohui.webp`、`lijin.webp` 由东财之影项目从「东财建模」校园模型离线渲染，分别为之远楼、笃行楼、书音楼、播慧楼和砺金楼。
