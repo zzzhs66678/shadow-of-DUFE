@@ -712,7 +712,11 @@ test("room finder keeps the overview and removes the redundant advanced panel", 
   assert.doesNotMatch(component, /RoomDuration|room-tools|room-intents|room-recommendations|roomQuery|targetBlocks/);
   assert.doesNotMatch(component, /连续空闲 · 教室号|连续两大节|直到我的下节课/);
   assert.doesNotMatch(component, /离你更近，也空得更久/);
-  assert.match(component, /roomBlockUse\(schedules\.filter/);
+  assert.match(component, /const today = schedules\.filter\(\(item\) => item\.weekday === weekday && activeThisWeek\(item\)\)/);
+  assert.match(component, /uses\.set\(key, roomBlockUse\(today, block\)\)/);
+  assert.match(component, /if \(both\) nextUses\.set\(key, roomBlockUse\(today, block \+ 1\)\)/);
+  assert.match(component, /const \[showElevation, setShowElevation\] = useState\(false\)/);
+  assert.match(component, /lazy\(\(\) => import\("\.\/HallLights"\)/);
   assert.match(component, /roomIsAvailable/);
   assert.match(component, /availableUntil/);
   assert.match(component, /favoriteRooms/);
