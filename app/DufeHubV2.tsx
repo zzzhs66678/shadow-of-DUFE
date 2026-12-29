@@ -56,6 +56,8 @@ import { calendarDraftChanged } from "./calendar-draft";
 import { scheduleConflictDetails } from "./schedule-conflicts";
 import { summarizeAcademicChanges, type AcademicImportBaseline, type AcademicChangeSummary } from "./academic-change-summary";
 import { AcademicChangeReview, ScheduleConflictReview } from "./HubChangeDetails";
+import { BuildingMapButton } from "./BuildingMapButton";
+import { teachingHall } from "./teaching-halls";
 import scheduleStyles from "./personal-timetable.module.css";
 import academicStyles from "./academic-windows.module.css";
 import courseStyles from "./course-center.module.css";
@@ -91,6 +93,11 @@ import {
 
 type View = "home" | "catalog" | "schedule" | "rooms" | "me";
 type SearchKind = "all" | "course" | "material" | "teacher" | "room";
+const HallLights = lazy(() => import("./HallLights").catch(() => ({
+  default: function FloorFallback({close}: {close: () => void}) {
+    return <button type="button" onClick={close}>未能载入楼层图，返回教室列表</button>;
+  },
+})));
 const WorkspaceTeachers = lazy(() => import("./teachers/TeacherExplorer").then((module) => ({ default: module.TeacherExplorer })));
 const WorkspaceMaterials = lazy(() => import("./materials/MaterialsExplorer").then((module) => ({ default: module.MaterialsExplorer })));
 const COURSE_CATALOG_ID = /^course-v1:[0-9a-f]{64}$/u;
@@ -2624,6 +2631,9 @@ function HomePage({
   }).filter((group) => group.items.length);
   const primaryClass =
     todayCourses.find((item) => item.block >= nowBlock) ?? nextClass;
+  const previousClass = primaryClass && todayCourses.includes(primaryClass)
+    ? todayCourses.filter((item) => item.block < primaryClass.block).at(-1)
+    : undefined;
   const nextThree = todayAgenda
     .filter((item) => item.kind === "assignment" ||
       clockMinutes(activityTimes(item.item)[1]) > new Date().getHours() * 60 + new Date().getMinutes())
@@ -2771,7 +2781,13 @@ function HomePage({
                   ? primaryClass.title
                   : !hasTimetable ? "把课表导进来吧" : hasScheduledCourses || confirmedEmptyTimetable ? "今天没有后续课程" : "课程时段尚未安排"}
               </h2>
-              {primaryClass && <p>{`${data.periods[primaryClass.block - 1]?.time} · ${primaryClass.building}${primaryClass.room}`}</p>}
+              {primaryClass && <p>
+                {data.periods[primaryClass.block - 1]?.time} · {" "}
+                <BuildingMapButton inline destination={primaryClass.building}
+                  origin={previousClass && teachingHall(previousClass.building)}>
+                  {primaryClass.building}{primaryClass.room}
+                </BuildingMapButton>
+              </p>}
               {!primaryClass && <p>{!hasTimetable ? "可以导入教务课表，也可以在课程中手动添加。" : !hasScheduledCourses && !confirmedEmptyTimetable ? "已导入课程尚未安排上课时段，可在课表中核对。" : "可以安排自习、记录作业，或查找空教室。"}</p>}
               {primaryClass && (
                 <small>
@@ -4667,6 +4683,8 @@ function SchedulePage({
       ].sort((a, b) => activityStart(a.kind === "activity" ? a.activity : a.schedule) - activityStart(b.kind === "activity" ? b.activity : b.schedule)),
     };
   });
+  const firstMappedClass = mobileDays.flatMap(day => day.entries)
+    .find(entry => entry.kind === "course" && teachingHall(entry.schedule.building));
   function newPlan() {
     onPlanningChange(true);
     const id = `plan-${Date.now()}`;
@@ -5033,6 +5051,9 @@ function SchedulePage({
               >
                 {academicSnapshot ? "＋ 预选课程" : "＋ 添加课程"}
               </button>
+              <BuildingMapButton destination={firstMappedClass?.kind === "course" ? firstMappedClass.schedule.building : "之远楼"}>
+                找楼
+              </BuildingMapButton>
               <button
                 data-export-ignore="true"
                 onClick={exportTimetable}
@@ -5794,13 +5815,21 @@ function RoomsPage({
   block: number;
   setBlock: (v: number) => void;
   selectedRoom: string;
-  setSelectedRoom: (v: string) => void;
+  setSelectedRoom: (v: string, destination?: { building: string; floor: string }) => void;
   floorChoice: string;
   setFloorChoice: (value: string) => void;
   onLesson: (id: string) => void;
   saved: SavedState;
   setSaved: React.Dispatch<React.SetStateAction<SavedState>>;
 }) {
+  const [showElevation, setShowElevation] = useState(false);
+  const [showAllRooms, setShowAllRooms] = useState(false);
+  const [extendBlock, setExtendBlock] = useState(false);
+  function leaveElevation() {
+    setShowElevation(false);
+    setShowAllRooms(false);
+    setExtendBlock(false);
+  }
   const roomListScrollRef = useRef(0);
   const roomDatePickerRef = useRef<HTMLDetailsElement>(null);
   const selectedDate = new Date(`${date}T12:00:00`);
@@ -5815,9 +5844,14 @@ function RoomsPage({
   );
   const rooms = roomsByBuilding.get(building) ?? [];
   const uses = new Map<string, ReturnType<typeof roomBlockUse<Schedule>>>();
+  const canExtend = selectedWeek.state === "active" && block < data.periods.length;
+  const both = showElevation && extendBlock && canExtend;
+  const nextUses = new Map<string, ReturnType<typeof roomBlockUse<Schedule>>>();
   if (selectedWeek.state === "active") {
     for (const [key, schedules] of schedulesByRoom) {
-      uses.set(key, roomBlockUse(schedules.filter((item) => item.weekday === weekday && activeThisWeek(item)), block));
+      const today = schedules.filter((item) => item.weekday === weekday && activeThisWeek(item));
+      uses.set(key, roomBlockUse(today, block));
+      if (both) nextUses.set(key, roomBlockUse(today, block + 1));
     }
   }
 
@@ -5825,15 +5859,45 @@ function RoomsPage({
     return `${buildingName}|${room}`;
   }
 
+  function roomState(buildingName: string, room: string) {
+    const key = roomKey(buildingName, room);
+    const use = uses.get(key);
+    if (!use) return "unknown";
+    if (use.lesson) return "busy";
+    if (!both) return "free";
+    const next = nextUses.get(key);
+    return !next ? "unknown" : next.lesson ? "later" : "free";
+  }
+
   function roomIsAvailable(buildingName: string, room: string) {
-    const use = uses.get(roomKey(buildingName, room));
-    return Boolean(use && !use.lesson);
+    return roomState(buildingName, room) === "free";
+  }
+
+  const availableByBuilding = Object.fromEntries(data.buildings.map((name) => [
+    name, selectedWeek.state === "active"
+      ? (roomsByBuilding.get(name) ?? []).filter((room) => roomIsAvailable(name, room)).length
+      : null,
+  ]));
+  function chooseBuilding(name: string) {
+    setBuilding(name);
+    if (!showElevation || name !== building) setFloorChoice("");
+    if (showElevation && !teachingHall(name)) leaveElevation();
+    requestAnimationFrame(() => {
+      document.querySelector(".rooms-page .building-tabs .active")
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
   }
 
   function availableUntil(buildingName: string, room: string) {
     const next = uses.get(roomKey(buildingName, room))?.nextPeriod;
     if (!next) return "";
     return next > 10 ? `下节课 第${next}节` : `下节课 ${activityTimes({ block, periods: [next] })[0]}`;
+  }
+
+  function nextClassLabel(room: string) {
+    const next = uses.get(roomKey(building, room))?.nextPeriod;
+    if (!next) return "当天后续无课";
+    return next > 10 ? `第${next}节起有课` : activityTimes({ block, periods: [next] })[0] + " 前空闲";
   }
 
   const sortedFloors = groupRoomsByFloor(rooms);
@@ -5847,7 +5911,9 @@ function RoomsPage({
   const activeFloorRooms =
     sortedFloors.find(([floor]) => floor === activeFloor)?.[1] ?? [];
   const selectedPeriod = data.periods[block - 1];
-  const queryTimeRange = selectedPeriod?.time;
+  const queryTimeRange = both
+    ? selectedPeriod.time.split("–")[0] + "–" + data.periods[block].time.split("–").at(-1)
+    : selectedPeriod?.time;
   const dateLabel = date === todayISO() ? "今天" : date === dateISO(dateAtOffset(1)) ? "明天" : `${selectedDate.getMonth() + 1}/${selectedDate.getDate()}`;
   const isCurrentQuery = date === todayISO() && block === currentBlock();
   const selectedRoomInfo = selectedRoom
@@ -5861,7 +5927,7 @@ function RoomsPage({
   function selectRoom(buildingName: string, room: string) {
     const key = roomKey(buildingName, room);
     roomListScrollRef.current = window.scrollY;
-    setSelectedRoom(key);
+    setSelectedRoom(key, { building: buildingName, floor: roomFloor(room) });
     setBuilding(buildingName);
     setFloorChoice(roomFloor(room));
     setSaved((state) => ({
@@ -5894,6 +5960,7 @@ function RoomsPage({
   function chooseRoomDate(nextDate: string) {
     if (!validEventDate(nextDate)) return;
     setDate(nextDate);
+    if (schoolWeek(new Date(nextDate + "T12:00:00"), term).state !== "active") setExtendBlock(false);
     if (roomDatePickerRef.current) {
       roomDatePickerRef.current.open = false;
       roomDatePickerRef.current.querySelector("summary")?.focus();
@@ -5925,11 +5992,14 @@ function RoomsPage({
     <div className={`page-wrap rooms-page living-spaces rooms-v5 ${roomFilterStyles.compactPage}`}>
       <section className={roomFilterStyles.filter} aria-label="查询时间">
         <header className={roomFilterStyles.heading}>
-          <h1>空教室</h1>
+          <div className={roomFilterStyles.titleGroup}>
+            <h1>空教室</h1>
+          </div>
           <div className={roomFilterStyles.dateActions}>
             {!isCurrentQuery && <button className={roomFilterStyles.reset} type="button" onClick={() => {
               setDate(todayISO());
               setBlock(currentBlock());
+              setExtendBlock(false);
             }}>回到当前</button>}
             <details className={roomFilterStyles.datePicker} ref={roomDatePickerRef} onKeyDown={(event) => {
               if (event.key === "Escape") {
@@ -5951,10 +6021,27 @@ function RoomsPage({
               </div>
             </details>
           </div>
+          <div role="group" aria-label="教室视图" className={roomFilterStyles.views}>
+            <button type="button" aria-pressed={!showElevation} onClick={leaveElevation}>
+              <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M2 4h2m3 0h11M2 10h2m3 0h11M2 16h2m3 0h11"/></svg>列表
+            </button>
+            <button type="button" aria-pressed={showElevation} onClick={() => setShowElevation(true)}
+              disabled={!teachingHall(building) || !sortedFloors.length}>
+              <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M1 18h18M4 18V3h12v15M7 6h2m2 0h2M7 10h2m2 0h2M8 18v-4h4v4"/></svg>楼层图
+            </button>
+            <BuildingMapButton destination={building} rooms={{
+              time: [dateLabel, queryTimeRange].filter(Boolean).join(" · "),
+              available: availableByBuilding,
+              choose: chooseBuilding,
+            }}><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M2 4l5-2 6 2 5-2v14l-5 2-6-2-5 2zM7 2v14M13 4v14"/></svg>校园地图</BuildingMapButton>
+          </div>
         </header>
         <div className={roomFilterStyles.periods} role="group" aria-label="选择时段">
           {data.periods.map((item) => (
-              <button type="button" key={item.block} aria-pressed={block === item.block} title={`${item.time} · ${item.short}`} onClick={() => setBlock(item.block)}>
+              <button type="button" key={item.block} aria-pressed={block === item.block} title={`${item.time} · ${item.short}`} onClick={() => {
+                  if (item.block === data.periods.length) setExtendBlock(false);
+                  setBlock(item.block);
+                }}>
                 {item.time.split("–")[0]}
               </button>
           ))}
@@ -5962,30 +6049,46 @@ function RoomsPage({
         {selectedWeek.state !== "active" && <p role="status">这个日期不在当前学期内，暂时无法判断空闲。</p>}
       </section>
 
-      <nav className="building-tabs" aria-label="选择教学楼">
+      <nav className="building-tabs" aria-label="选择教学楼" data-elevation={showElevation || undefined}>
         {data.buildings.map((item) => {
-          const available = (roomsByBuilding.get(item) ?? []).filter((room) =>
-            roomIsAvailable(item, room),
-          );
+          const available = availableByBuilding[item];
           return (
             <button
               key={item}
               className={building === item ? "active" : ""}
               aria-pressed={building === item}
-              aria-label={`${item}，${available.length} 间空闲`}
-              onClick={() => {
-                setBuilding(item);
-                setFloorChoice("");
-              }}
+              aria-label={available == null ? item + "，暂无数据" : `${item}，${available} 间空闲`}
+              onClick={() => chooseBuilding(item)}
             >
               <span>{item}</span>
-              <b>{available.length}</b>
+              <b>{available ?? "—"}</b>
               <small>间空闲</small>
             </button>
           );
         })}
       </nav>
 
+      {showElevation && teachingHall(building) && sortedFloors.length > 0 ? (
+        <Suspense fallback={<button type="button" onClick={leaveElevation}>正在载入楼层图，点此返回</button>}>
+          <HallLights
+            building={building}
+            time={[dateLabel, queryTimeRange].filter(Boolean).join(" · ")}
+            slot={block - 1}
+            preferred={floorChoice}
+            showAll={showAllRooms}
+            toggleAll={() => setShowAllRooms(value => !value)}
+            nextClass={nextClassLabel}
+            floors={sortedFloors}
+            both={both}
+            canExtend={canExtend}
+            extend={setExtendBlock}
+            status={(room) => roomState(building, room)}
+            selectFloor={setFloorChoice}
+            selectRoom={(room) => selectRoom(building, room)}
+            close={leaveElevation}
+          />
+        </Suspense>
+      ) : (
       <section className="indoor-map">
         <header className="floor-map-heading">
           <div>
@@ -6077,6 +6180,7 @@ function RoomsPage({
           </div>
         </aside>
       </section>
+      )}
       {(saved.favoriteRooms.length > 0 || saved.recentRooms.length > 0) && (
         <nav className="room-memory" aria-label="常用和最近查看的教室">
           <span>{saved.favoriteRooms.length ? "常用" : "最近看过"}</span>

@@ -1,0 +1,54 @@
+.sheet {
+  margin: auto;
+  padding: 0;
+  width: min(94vw, 550px, 94dvh);
+  max-width: 100%;
+  max-height: 94dvh;
+  border: 0;
+  background: var(--journal-paper);
+  color: var(--journal-ink);
+  font-family: var(--journal-body);
+  overscroll-behavior: contain;
+}
+.sheet::backdrop { background: rgb(32 28 22 / 42%); }
+.content { padding: 12px clamp(12px, 3vw, 24px) 18px; }
+.content > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--journal-ink);
+}
+.content h2 { font: 700 22px/1.3 var(--journal-display); margin: 0; }
+.content header button { width: 44px; height: 44px; margin-right: -10px; font: 25px/1 Arial, sans-serif; }
+.sheet button { border: 0; color: inherit; background: none; padding: 0; cursor: pointer; }
+.sheet :is(button,select):focus-visible { outline: 2px solid var(--journal-red); outline-offset: 2px; }
+.trip, .when { margin: 0; min-height: 52px; display: flex; align-items: center; gap: 18px; font-size: 14px; }
+.trip select { background: transparent; padding: 0 6px 0 0; color: inherit; border: 0; font: 600 16px var(--journal-body); min-height: 44px; cursor: pointer; }
+.trip select:last-child { color: var(--journal-red); }
+.plan { position: relative; container-type: inline-size; }
+.plan svg { display: block; width: 100%; height: auto; }
+.sheet .hall {
+  position: absolute;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: .45cqw;
+  min-height: 44px;
+  transform: translate(-50%,-100%);
+  font: 600 clamp(12px,3.7cqw,17px)/1.25 var(--journal-body);
+}
+.hall span { white-space: nowrap; position: relative; z-index: 1; }
+.hall b { color: var(--journal-green); margin-left: .28em; font-family: var(--journal-data); }
+.hall img { width: 100%; display: block; filter: drop-shadow(1px 2px 1px #48392d26); }
+.hall:is(:hover,[aria-pressed="true"]) span { color: var(--journal-red); text-decoration: underline; text-underline-offset: 3px; }
+.content footer { border-top: 1px solid var(--journal-line); padding-top: 13px; margin-top: 10px; font-size: 14px; line-height: 1.65; }
+.content strong { font-weight: 600; margin-right: .9em; }
+.content small { display: block; margin-top: 4px; font-size: 12px; color: var(--journal-muted); }
+@media (max-width: 600px) {
+  .sheet { width: 100%; margin: auto 0 0; max-height: 96dvh; }
+  .content { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+}
+@media (max-height: 480px) {
+  .sheet { width: min(100%, 480px); }
+  .content header { position: sticky; top: 0; z-index: 1; background: var(--journal-paper); }
+}

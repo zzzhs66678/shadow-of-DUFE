@@ -1,0 +1,23 @@
+.location.location {
+  color: var(--journal-red);
+  background: transparent;
+  border: none;
+  font: inherit;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--dufe-red-soft);
+}
+.location.location { color: inherit; min-height: 24px; text-decoration-color: currentColor; }
+.error {
+  position: fixed;
+  bottom: 15vh;
+  inset-inline: 0;
+  margin: auto;
+  width: fit-content;
+  z-index: 10000;
+  padding: 12px 20px;
+  color: var(--journal-paper);
+  background: var(--journal-ink);
+}
